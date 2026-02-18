@@ -1,0 +1,17 @@
+Kubernetes Deployments are used to manage replicated Pods with rolling updates. A Deployment usually contains metadata and a pod template, with labels that should align with selectors.
+
+Common setup notes:
+- Use apiVersion and kind for Deployment resources.
+- The spec can include replicas, selector, template metadata labels, and pod spec fields.
+- Containers usually define image, ports, env vars, resource requests/limits, and probes.
+- Readiness/liveness probes are often HTTP checks with path, port, and timing options.
+- Rolling updates can be configured with strategy settings like max surge and unavailable counts.
+- Pod-level security options can enforce non-root execution.
+
+Implementation guidance:
+- Keep labels consistent across selector and template labels.
+- Add resource requests/limits for predictable scheduling.
+- Configure health probes conservatively to avoid false positives.
+- Include rolling update settings to reduce downtime.
+
+This excerpt intentionally summarizes typical patterns and does not enumerate every exact nesting path for all fields.

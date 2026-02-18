@@ -1,0 +1,8 @@
+MODEL=arcee-ai/trinity-large-preview:free
+TRIALS=20
+RAW_AVG=90 RAW_PERFECT=0
+OPT_AVG=100 OPT_PERFECT=100
+RAW_TOP_FAILS=status_uses_status_shape_exactly:20
+OPT_TOP_FAILS=-
+CHECKS: min_score=95(min) raw=FAIL opt=OK; min_perfect=80(min) raw=FAIL opt=OK; max_errors=0(max) raw=OK opt=OK
+FINAL=FAIL

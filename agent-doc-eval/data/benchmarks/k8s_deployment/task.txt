@@ -1,0 +1,16 @@
+"Generate a single Kubernetes YAML manifest for a Deployment named 'webapp' in namespace 'default' with:
+- replicas: 3
+- labels: app=webapp
+- container name: webapp, image: nginx:1.25
+- containerPort: 8080
+- env vars:
+  - LOG_LEVEL=info
+  - FEATURE_FLAG=true
+- resources:
+  requests: cpu 100m, memory 128Mi
+  limits: cpu 500m, memory 256Mi
+- readinessProbe: httpGet path /healthz port 8080, initialDelaySeconds 5, periodSeconds 10
+- livenessProbe: httpGet path /live port 8080, initialDelaySeconds 10, periodSeconds 20
+- rollingUpdate strategy: maxSurge 1, maxUnavailable 0
+- securityContext: runAsNonRoot true
+Output ONLY YAML (no markdown fences, no explanation)."

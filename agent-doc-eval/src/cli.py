@@ -1,0 +1,259 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+from .benchmarks import available_benchmark_ids
+from .reporting import build_report_md, build_report_txt
+from .run_experiment import run
+from .thresholds import BASELINE_CHOICES, evaluate_thresholds, gate_exit_code, gate_to_dict
+from .utils import resolve_run_dir, safe_write_json, safe_write_text, utc_timestamp_slug
+
+
+DEFAULTS: Dict[str, Any] = {
+    "trials": 20,
+    "baseline": "BOTH",
+    "gate_on": "RAW",
+    "benchmark": "notion_create_page",
+    "min_score": 95.0,
+    "min_perfect": 80.0,
+    "max_errors": 0,
+    "out_dir": None,
+    "update_latest": True,
+    "ci": False,
+    "dry_run": False,
+    "model": None,
+}
+
+
+try:
+    import yaml  # type: ignore
+except Exception:  # pragma: no cover - only used when missing dependency
+    yaml = None
+
+
+def _load_optional_yaml(root_dir: Path) -> dict:
+    config_path = root_dir / "agentdoclint.yaml"
+    if not config_path.exists():
+        return {}
+    if yaml is None:
+        raise RuntimeError("agentdoclint.yaml found but PyYAML is not installed.")
+    loaded = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if loaded is None:
+        return {}
+    if not isinstance(loaded, dict):
+        raise RuntimeError("agentdoclint.yaml must be a top-level mapping")
+    return loaded
+
+
+def _merge_lint_config(args: argparse.Namespace, root_dir: Path) -> dict:
+    merged = dict(DEFAULTS)
+    file_cfg = _load_optional_yaml(root_dir)
+    for key in ("trials", "min_score", "min_perfect", "baseline", "gate_on", "benchmark", "model", "max_errors"):
+        if key in file_cfg:
+            merged[key] = file_cfg[key]
+
+    for key in (
+        "trials",
+        "model",
+        "dry_run",
+        "baseline",
+        "gate_on",
+        "benchmark",
+        "min_score",
+        "min_perfect",
+        "max_errors",
+        "out_dir",
+        "ci",
+    ):
+        value = getattr(args, key, None)
+        if value is not None:
+            merged[key] = value
+
+    if getattr(args, "update_latest", None) is not None:
+        merged["update_latest"] = args.update_latest
+
+    merged["baseline"] = str(merged["baseline"]).upper().strip()
+    if merged["baseline"] not in BASELINE_CHOICES:
+        raise RuntimeError(f"Invalid baseline '{merged['baseline']}'")
+    merged["gate_on"] = str(merged["gate_on"]).upper().strip()
+    if merged["gate_on"] not in BASELINE_CHOICES:
+        raise RuntimeError(f"Invalid gate_on '{merged['gate_on']}'")
+    merged["benchmark"] = str(merged["benchmark"]).strip()
+    if merged["benchmark"] not in available_benchmark_ids():
+        raise RuntimeError(f"Invalid benchmark '{merged['benchmark']}'")
+    merged["trials"] = int(merged["trials"])
+    if merged["trials"] < 1:
+        raise RuntimeError("--trials must be >= 1")
+
+    merged["min_score"] = float(merged["min_score"])
+    merged["min_perfect"] = float(merged["min_perfect"])
+    merged["max_errors"] = int(merged["max_errors"])
+    return merged
+
+
+def _selected_conditions(baseline: str) -> tuple[str, ...]:
+    if baseline == "BOTH":
+        return ("RAW", "OPT")
+    return (baseline,)
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    root_dir = Path(__file__).resolve().parent.parent
+    cfg = _merge_lint_config(args, root_dir)
+
+    timestamp = utc_timestamp_slug()
+    run_dir = resolve_run_dir(root_dir=root_dir, out_dir=cfg["out_dir"], timestamp=timestamp)
+
+    artifacts = run(
+        trials=cfg["trials"],
+        model_override=cfg["model"],
+        force_dry_run=bool(cfg["dry_run"]),
+        benchmark_id=cfg["benchmark"],
+        out_prefix=None,
+        update_latest=False,
+        reports_dir_override=root_dir / "reports",
+        conditions=_selected_conditions(cfg["baseline"]),
+        cli_args={
+            "command": "lint",
+            "trials": cfg["trials"],
+            "model": cfg["model"],
+            "dry_run": bool(cfg["dry_run"]),
+            "benchmark": cfg["benchmark"],
+            "baseline": cfg["baseline"],
+            "gate_on": cfg["gate_on"],
+            "min_score": cfg["min_score"],
+            "min_perfect": cfg["min_perfect"],
+            "max_errors": cfg["max_errors"],
+            "out_dir": str(run_dir),
+            "update_latest": bool(cfg["update_latest"]),
+            "ci": bool(cfg["ci"]),
+        },
+    )
+
+    report = artifacts.report
+    gate = evaluate_thresholds(
+        summary=report["summary"],
+        gate_on=cfg["gate_on"],
+        min_score=cfg["min_score"],
+        min_perfect=cfg["min_perfect"],
+        max_errors=cfg["max_errors"],
+    )
+
+    report_txt = build_report_txt(report, gate)
+    report_md = build_report_md(report, gate)
+
+    lint_results = {
+        "meta": {
+            "run_dir": str(run_dir),
+            "timestamp": timestamp,
+        },
+        "report": report,
+        "gate": gate_to_dict(gate),
+    }
+
+    results_json = run_dir / "results.json"
+    report_md_path = run_dir / "report.md"
+    report_txt_path = run_dir / "report.txt"
+
+    safe_write_json(results_json, lint_results)
+    safe_write_text(report_md_path, report_md)
+    safe_write_text(report_txt_path, report_txt)
+
+    if bool(cfg["update_latest"]):
+        safe_write_json(root_dir / "reports" / "latest.json", lint_results)
+        safe_write_text(root_dir / "reports" / "latest.md", report_md)
+
+    if bool(cfg["ci"]):
+        print(report_txt, end="")
+    else:
+        print(f"Wrote {results_json}")
+        print(f"Wrote {report_md_path}")
+        print(f"Wrote {report_txt_path}")
+        print(f"FINAL={'PASS' if gate.passed else 'FAIL'}")
+
+    return gate_exit_code(gate)
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    input_path = Path(args.input).expanduser().resolve()
+    data = json.loads(input_path.read_text(encoding="utf-8"))
+
+    if "report" in data and isinstance(data["report"], dict):
+        report = data["report"]
+    else:
+        report = data
+
+    root_dir = Path(__file__).resolve().parent.parent
+    cfg = _merge_lint_config(args, root_dir)
+    gate = evaluate_thresholds(
+        summary=report.get("summary", {}),
+        gate_on=cfg["gate_on"],
+        min_score=cfg["min_score"],
+        min_perfect=cfg["min_perfect"],
+        max_errors=cfg["max_errors"],
+    )
+
+    out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else input_path.parent
+    safe_write_text(out_dir / "report.md", build_report_md(report, gate))
+    safe_write_text(out_dir / "report.txt", build_report_txt(report, gate))
+
+    if args.ci:
+        print((out_dir / "report.txt").read_text(encoding="utf-8"), end="")
+    else:
+        print(f"Wrote {out_dir / 'report.md'}")
+        print(f"Wrote {out_dir / 'report.txt'}")
+
+    return gate_exit_code(gate)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="agent-doc-lint", description="CI-friendly agent documentation linter")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    lint = sub.add_parser("lint", help="Run evaluation and apply CI thresholds")
+    lint.add_argument("--trials", type=int, default=None)
+    lint.add_argument("--model", type=str, default=None)
+    lint.add_argument("--dry-run", action="store_true", default=None)
+    lint.add_argument("--benchmark", choices=available_benchmark_ids(), default=None)
+    lint.add_argument("--baseline", choices=sorted(BASELINE_CHOICES), default=None)
+    lint.add_argument("--gate-on", choices=sorted(BASELINE_CHOICES), default=None)
+    lint.add_argument("--min-score", type=float, default=None)
+    lint.add_argument("--min-perfect", type=float, default=None)
+    lint.add_argument("--max-errors", type=int, default=None)
+    lint.add_argument("--out-dir", type=str, default=None)
+    lint.add_argument("--ci", action="store_true", default=None)
+    lint.add_argument("--update-latest", dest="update_latest", action="store_true", default=None)
+    lint.add_argument("--no-update-latest", dest="update_latest", action="store_false")
+    lint.set_defaults(func=cmd_lint)
+
+    report = sub.add_parser("report", help="Render report.md/report.txt from an existing results JSON")
+    report.add_argument("--input", type=str, required=True)
+    report.add_argument("--out-dir", type=str, default=None)
+    report.add_argument("--baseline", choices=sorted(BASELINE_CHOICES), default=None)
+    report.add_argument("--gate-on", choices=sorted(BASELINE_CHOICES), default=None)
+    report.add_argument("--min-score", type=float, default=None)
+    report.add_argument("--min-perfect", type=float, default=None)
+    report.add_argument("--max-errors", type=int, default=None)
+    report.add_argument("--ci", action="store_true", default=None)
+    report.set_defaults(func=cmd_report)
+
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        exit_code = args.func(args)
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+    raise SystemExit(exit_code)
+
+
+if __name__ == "__main__":
+    main()

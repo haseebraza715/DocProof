@@ -1,0 +1,88 @@
+{
+  "benchmark": "k8s_deployment",
+  "resource": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment"
+  },
+  "required_structure": {
+    "metadata": {
+      "name": "webapp",
+      "namespace": "default"
+    },
+    "spec": {
+      "replicas": 3,
+      "selector": {
+        "matchLabels": {
+          "app": "webapp"
+        }
+      },
+      "strategy": {
+        "type": "RollingUpdate",
+        "rollingUpdate": {
+          "maxSurge": 1,
+          "maxUnavailable": 0
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "webapp"
+          }
+        },
+        "spec": {
+          "securityContext": {
+            "runAsNonRoot": true
+          },
+          "containers": [
+            {
+              "name": "webapp",
+              "image": "nginx:1.25",
+              "ports": [
+                {
+                  "containerPort": 8080
+                }
+              ],
+              "env": [
+                {
+                  "name": "LOG_LEVEL",
+                  "value": "info"
+                },
+                {
+                  "name": "FEATURE_FLAG",
+                  "value": "true"
+                }
+              ],
+              "resources": {
+                "requests": {
+                  "cpu": "100m",
+                  "memory": "128Mi"
+                },
+                "limits": {
+                  "cpu": "500m",
+                  "memory": "256Mi"
+                }
+              },
+              "readinessProbe": {
+                "httpGet": {
+                  "path": "/healthz",
+                  "port": 8080
+                },
+                "initialDelaySeconds": 5,
+                "periodSeconds": 10
+              },
+              "livenessProbe": {
+                "httpGet": {
+                  "path": "/live",
+                  "port": 8080
+                },
+                "initialDelaySeconds": 10,
+                "periodSeconds": 20
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "full_example_yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n"
+}

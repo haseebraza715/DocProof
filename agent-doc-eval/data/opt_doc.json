@@ -1,0 +1,216 @@
+{
+  "api": "Notion",
+  "operation": "Create Page",
+  "endpoint": {
+    "method": "POST",
+    "url": "https://api.notion.com/v1/pages",
+    "path": "/v1/pages"
+  },
+  "required_headers": {
+    "Authorization": "Bearer <NOTION_TOKEN>",
+    "Notion-Version": "<NOTION_VERSION>",
+    "Content-Type": "application/json"
+  },
+  "database_schema": {
+    "Name": {
+      "type": "title"
+    },
+    "Status": {
+      "type": "status",
+      "allowed": [
+        "In Progress"
+      ]
+    },
+    "Tags": {
+      "type": "multi_select",
+      "allowed": [
+        "qa",
+        "urgent"
+      ]
+    },
+    "Due": {
+      "type": "date"
+    },
+    "Effort": {
+      "type": "number"
+    },
+    "Spec": {
+      "type": "url"
+    },
+    "Notes": {
+      "type": "rich_text"
+    },
+    "Owner": {
+      "type": "people"
+    }
+  },
+  "property_value_shapes": {
+    "Name": {
+      "title": [
+        {
+          "text": {
+            "content": "<STRING>"
+          }
+        }
+      ]
+    },
+    "Status": {
+      "status": {
+        "name": "In Progress"
+      }
+    },
+    "Tags": {
+      "multi_select": [
+        {
+          "name": "qa"
+        },
+        {
+          "name": "urgent"
+        }
+      ]
+    },
+    "Due": {
+      "date": {
+        "start": "YYYY-MM-DD"
+      }
+    },
+    "Effort": {
+      "number": 3
+    },
+    "Spec": {
+      "url": "https://example.com"
+    },
+    "Notes": {
+      "rich_text": [
+        {
+          "text": {
+            "content": "Line 1\\nLine 2"
+          }
+        }
+      ]
+    },
+    "Owner": {
+      "people": [
+        {
+          "id": "<USER_ID>"
+        }
+      ]
+    }
+  },
+  "required_body": {
+    "parent": {
+      "database_id": "<DATABASE_ID>"
+    },
+    "properties": {
+      "Name": {
+        "title": [
+          {
+            "text": {
+              "content": "..."
+            }
+          }
+        ]
+      },
+      "Status": {
+        "status": {
+          "name": "In Progress"
+        }
+      },
+      "Tags": {
+        "multi_select": [
+          {
+            "name": "qa"
+          },
+          {
+            "name": "urgent"
+          }
+        ]
+      },
+      "Due": {
+        "date": {
+          "start": "YYYY-MM-DD"
+        }
+      },
+      "Effort": {
+        "number": 3
+      },
+      "Spec": {
+        "url": "https://example.com"
+      },
+      "Notes": {
+        "rich_text": [
+          {
+            "text": {
+              "content": "..."
+            }
+          }
+        ]
+      },
+      "Owner": {
+        "people": [
+          {
+            "id": "<USER_ID>"
+          }
+        ]
+      }
+    }
+  },
+  "full_example_payload": {
+    "parent": {
+      "database_id": "<DATABASE_ID>"
+    },
+    "properties": {
+      "Name": {
+        "title": [
+          {
+            "text": {
+              "content": "Test Page"
+            }
+          }
+        ]
+      },
+      "Status": {
+        "status": {
+          "name": "In Progress"
+        }
+      },
+      "Tags": {
+        "multi_select": [
+          {
+            "name": "qa"
+          },
+          {
+            "name": "urgent"
+          }
+        ]
+      },
+      "Due": {
+        "date": {
+          "start": "2026-02-13"
+        }
+      },
+      "Effort": {
+        "number": 3
+      },
+      "Spec": {
+        "url": "https://example.com"
+      },
+      "Notes": {
+        "rich_text": [
+          {
+            "text": {
+              "content": "Line 1\\nLine 2"
+            }
+          }
+        ]
+      },
+      "Owner": {
+        "people": [
+          {
+            "id": "<USER_ID>"
+          }
+        ]
+      }
+    }
+  }
+}

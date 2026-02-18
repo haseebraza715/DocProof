@@ -1,0 +1,8 @@
+trials: 20
+benchmark: notion_create_page
+baseline: BOTH
+gate_on: RAW
+min_score: 95
+min_perfect: 80
+max_errors: 0
+model: arcee-ai/trinity-large-preview:free

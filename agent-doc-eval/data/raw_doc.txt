@@ -1,0 +1,47 @@
+Create a page
+
+The Notion API allows creating a page with POST /v1/pages. In many integrations this is used to add a row-like entry to a database. The request generally includes headers for authorization and Notion-Version and then a JSON body that has a parent and properties. For database-backed pages, parent usually references database_id.
+
+Target database properties:
+- Name
+- Status
+- Tags
+- Due
+- Effort
+- Spec
+- Notes
+- Owner
+
+Important behavior notes:
+- Properties in the request must match the target database schema (names and property types).
+- If a property name or shape does not match the database config, the API may return a validation error.
+- This database uses a dedicated Notion Status property for "Status" (not a plain text field), and each property type has a specific JSON shape.
+- The exact JSON property-value shapes are not listed in this excerpt; use your understanding of Notion page creation patterns.
+
+Common property types seen in database page creation:
+- title
+- status
+- multi_select
+- date
+- number
+- url
+- rich_text
+- people
+
+Operational guidance:
+- Build your payload carefully and verify nested shapes.
+- Keep headers explicit and pass JSON using requests.
+- Use placeholders for IDs/tokens in example code.
+
+A typical flow in Python is:
+1) read env vars for secrets and IDs,
+2) compose headers,
+3) compose payload with parent + properties,
+4) send POST to /v1/pages,
+5) inspect status code and response body.
+
+If validation fails, check:
+- top-level path and method,
+- headers and API version,
+- parent object,
+- property keys and nested object structures.

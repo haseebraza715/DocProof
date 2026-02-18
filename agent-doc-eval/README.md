@@ -1,0 +1,86 @@
+# agent-doc-eval (Doc Linter MVP)
+
+`agent-doc-eval` is a CI-friendly Doc Linter that measures whether docs are agent-ready by running repeated RAW vs OPT evaluations and threshold gates.
+
+## Benchmarks
+
+- `notion_create_page` (default)
+- `k8s_deployment`
+
+## CLI
+
+### Lint
+
+```bash
+python3 -m src.cli lint --dry-run --ci --benchmark notion_create_page --trials 5
+python3 -m src.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5
+```
+
+Key flags:
+- `--benchmark notion_create_page|k8s_deployment`
+- `--baseline RAW|OPT|BOTH` (which conditions to run)
+- `--gate-on RAW|OPT|BOTH` (which conditions decide pass/fail)
+  - default: `RAW` (CI-focused)
+- `--min-score` default `95`
+- `--min-perfect` default `80`
+- `--max-errors` default `0`
+
+Examples:
+- Gate only on RAW (default):
+  - `python3 -m src.cli lint --ci --dry-run --benchmark notion_create_page --gate-on RAW`
+- Gate on BOTH:
+  - `python3 -m src.cli lint --ci --dry-run --benchmark notion_create_page --gate-on BOTH`
+
+Exit code:
+- `0` = pass
+- `1` = fail
+
+### Report
+
+Render report files from an existing results JSON (no model calls):
+
+```bash
+python3 -m src.cli report --input reports/latest.json --ci --gate-on BOTH
+```
+
+## Outputs
+
+Each lint run writes:
+- `reports/runs/<YYYYMMDD_HHMMSS>/results.json`
+- `reports/runs/<YYYYMMDD_HHMMSS>/report.md`
+- `reports/runs/<YYYYMMDD_HHMMSS>/report.txt`
+
+Also updates:
+- `reports/latest.json`
+- `reports/latest.md`
+
+## Optional config file
+
+Optional root file: `agentdoclint.yaml`
+
+```yaml
+trials: 20
+benchmark: notion_create_page
+baseline: BOTH
+gate_on: RAW
+min_score: 95
+min_perfect: 80
+max_errors: 0
+model: arcee-ai/trinity-large-preview:free
+```
+
+## Tests
+
+```bash
+pytest -q
+```
+
+## CI
+
+Workflow: `.github/workflows/agent-doc-lint.yml`
+
+It runs:
+- dry-run Notion lint
+- dry-run K8s lint
+- optional live Notion + K8s lint when API key secrets exist
+- artifact upload of `reports/runs/`
