@@ -1,45 +1,68 @@
 # Architecture and Pipeline
 
-## Main Components
+## System Components
 
 - `agent-doc-eval/src/cli.py`
-  - Entry point for `lint` and `report` commands
-  - Merges CLI args + optional YAML config
-  - Applies pass/fail thresholds
+  - Handles `lint` and `report` commands
+  - Merges CLI arguments and optional `agentdoclint.yaml`
+  - Applies threshold gates and returns CI-friendly exit codes
 
 - `agent-doc-eval/src/run_experiment.py`
-  - Runs benchmark trials for selected conditions (`RAW`, `OPT`, or both)
-  - Collects completions and scoring outputs
-  - Persists structured reports
+  - Orchestrates the full trial loop per benchmark and condition
+  - Captures completion text, normalized errors, and per-trial scores
+  - Writes run artifacts and `latest` pointers
 
 - `agent-doc-eval/src/llm_client.py`
   - Calls OpenAI-compatible `/chat/completions`
-  - Retry handling for transient failures and truncation
+  - Includes retry behavior for `429/5xx` and truncated outputs
 
 - `agent-doc-eval/src/benchmarks/*`
-  - Benchmark-specific loading, prompt construction, and scoring
-  - Current benchmark IDs:
+  - Defines benchmark-specific loading, prompt construction, and scoring
+  - Current benchmarks:
     - `notion_create_page`
     - `k8s_deployment`
 
 - `agent-doc-eval/src/scorer.py` and benchmark scorers
-  - Encodes objective checks and weighted scoring
-  - Produces failed-check taxonomy for diagnosis
+  - Enforces objective checks and weighted score accounting
+  - Emits failed checks for actionable diagnostics
 
 - `agent-doc-eval/src/reporting.py`
-  - Formats markdown and text reports
+  - Renders markdown and text outputs for humans and CI logs
 
-## End-to-End Flow
+## Data Contracts
 
-1. Choose benchmark and conditions (`RAW` and/or `OPT`)
-2. Build prompt per condition from benchmark assets
-3. Run N trials through the selected model
-4. Score each completion against strict checks
-5. Aggregate summary metrics
-6. Evaluate thresholds (min score, min perfect, max errors)
-7. Write artifacts for analysis and CI
+Each run writes a structured `results.json` with:
 
-## Artifact Outputs
+- `report.meta`: model, benchmark, trials, conditions, dry-run flag
+- `report.summary`: aggregated metrics per condition
+- `report.results`: trial-level completions and scores
+- `gate`: threshold decision and per-condition rule outcomes
+
+## End-to-End Pipeline
+
+```mermaid
+flowchart TD
+    A[CLI: lint/report] --> B[Load Config and Benchmark]
+    B --> C[Build RAW and OPT Prompts]
+    C --> D[Trial Loop]
+    D --> E[LLM Client Call]
+    E --> F[Benchmark Scorer]
+    F --> G[Aggregate Summary]
+    G --> H[Evaluate Gates]
+    H --> I[Write results.json, report.md, report.txt]
+    I --> J[Return Exit Code]
+```
+
+## Trial Loop Semantics
+
+- RAW and OPT conditions are evaluated independently
+- each condition runs `N` trials
+- every completion is scored against deterministic checks
+- failures are counted and surfaced as named reasons
+
+This design separates model variability from doc quality effects.
+
+## Artifact Model
 
 Per run:
 
@@ -47,13 +70,13 @@ Per run:
 - `agent-doc-eval/reports/runs/<timestamp>/report.md`
 - `agent-doc-eval/reports/runs/<timestamp>/report.txt`
 
-Latest aliases:
+Rolling pointers:
 
 - `agent-doc-eval/reports/latest.json`
 - `agent-doc-eval/reports/latest.md`
 
-## Practical Interpretation
+## How to Read Outcomes
 
-- If both RAW and OPT saturate at 100, benchmark may be too easy.
-- If OPT has a stable lift with lower failure counts, optimization is useful.
-- Use failure reasons to prioritize doc/spec fixes.
+- RAW ~= OPT at 100%: benchmark likely saturated (too easy)
+- OPT >> RAW with repeated failures in RAW: optimization has measurable impact
+- recurring single-check failures: target documentation/spec remediation directly
