@@ -1,13 +1,13 @@
-# DocProof
+# llm-doc-evaluator
 
-DocProof is a benchmark-driven evaluator that proves whether documentation quality improvements actually increase LLM task reliability.
+llm-doc-evaluator is a benchmark-driven evaluator that proves whether documentation quality improvements actually increase LLM task reliability.
 
 It compares **RAW docs** vs **OPT docs** over repeated trials, scores outputs with strict checks, and produces decision-ready evidence for CI and product teams.
 
-## Why DocProof
+## Why llm-doc-evaluator
 
 Most doc work is judged by readability, not execution outcomes.
-DocProof answers the practical question: **did this doc change improve model behavior?**
+llm-doc-evaluator answers the practical question: **did this doc change improve model behavior?**
 
 ## What It Measures
 
