@@ -3,13 +3,16 @@
 ## Commands
 
 - Dry-run Notion:
-  - `python3 -m src.cli lint --dry-run --ci --benchmark notion_create_page --trials 5`
+  - `python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark notion_create_page --trials 5 --gate-on OPT`
 - Dry-run K8s:
-  - `python3 -m src.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5`
+  - `python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5 --gate-on OPT`
+
+The optimized dry-runs exit 0. Gating on the deliberately imperfect RAW
+fixtures is expected to print `FINAL=FAIL` and exit 1.
 - Live run:
-  - `python3 -m src.cli lint --ci --benchmark notion_create_page --trials 20`
+  - `python3 -m agent_doc_eval.cli lint --ci --benchmark notion_create_page --trials 20`
 - Render report from existing JSON:
-  - `python3 -m src.cli report --input reports/latest.json --ci`
+  - `python3 -m agent_doc_eval.cli report --input reports/latest.json --ci`
 - Unit tests:
   - `pytest -q`
 

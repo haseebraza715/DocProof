@@ -1,4 +1,4 @@
-from src.thresholds import evaluate_thresholds, gate_exit_code
+from agent_doc_eval.thresholds import evaluate_thresholds, gate_exit_code
 
 
 def _summary(raw_avg: float, raw_perfect: float, raw_errors: int, opt_avg: float, opt_perfect: float, opt_errors: int) -> dict:

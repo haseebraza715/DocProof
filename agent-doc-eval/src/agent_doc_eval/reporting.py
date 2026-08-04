@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Mapping
+from collections.abc import Mapping
 
 from .suggestions import build_recommended_fixes
 from .thresholds import ThresholdGateResult
@@ -71,8 +71,8 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
     opt = _summary_block(report, "OPT")
     custom_suggestions: Mapping[str, str] = meta.get("benchmark_suggestions", {}) or {}
 
-    lines: List[str] = [
-        "# Agent Doc Lint Report",
+    lines: list[str] = [
+        "# llm-doc-evaluator Report",
         "",
         f"- Benchmark: `{meta.get('benchmark', 'notion_create_page')}`",
         f"- Model: `{meta.get('model', '')}`",

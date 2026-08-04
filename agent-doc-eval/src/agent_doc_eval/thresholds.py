@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
-
 
 SELECTION_CHOICES = {"RAW", "OPT", "BOTH"}
 
@@ -29,7 +27,7 @@ class ThresholdGateResult:
     min_perfect: float
     max_errors: int
     conditions_checked: list[str]
-    per_condition: Dict[str, ConditionThresholdResult]
+    per_condition: dict[str, ConditionThresholdResult]
 
     @property
     def passed(self) -> bool:
@@ -55,7 +53,7 @@ def evaluate_thresholds(
     min_perfect: float,
     max_errors: int,
 ) -> ThresholdGateResult:
-    per_condition: Dict[str, ConditionThresholdResult] = {}
+    per_condition: dict[str, ConditionThresholdResult] = {}
     conditions_checked = _conditions(gate_on)
 
     for condition in ("RAW", "OPT"):

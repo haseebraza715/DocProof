@@ -4,16 +4,20 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from .benchmarks import available_benchmark_ids
 from .reporting import build_report_md, build_report_txt
 from .run_experiment import run
-from .thresholds import BASELINE_CHOICES, evaluate_thresholds, gate_exit_code, gate_to_dict
+from .thresholds import (
+    BASELINE_CHOICES,
+    evaluate_thresholds,
+    gate_exit_code,
+    gate_to_dict,
+)
 from .utils import resolve_run_dir, safe_write_json, safe_write_text, utc_timestamp_slug
 
-
-DEFAULTS: Dict[str, Any] = {
+DEFAULTS: dict[str, Any] = {
     "trials": 20,
     "baseline": "BOTH",
     "gate_on": "RAW",
@@ -41,7 +45,12 @@ def _load_optional_yaml(root_dir: Path) -> dict:
         return {}
     if yaml is None:
         raise RuntimeError("agentdoclint.yaml found but PyYAML is not installed.")
-    loaded = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    try:
+        loaded = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise RuntimeError(f"Could not read {config_path}: {exc}") from exc
+    except yaml.YAMLError as exc:
+        raise RuntimeError(f"Invalid YAML in {config_path}: {exc}") from exc
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
@@ -92,6 +101,11 @@ def _merge_lint_config(args: argparse.Namespace, root_dir: Path) -> dict:
     merged["min_score"] = float(merged["min_score"])
     merged["min_perfect"] = float(merged["min_perfect"])
     merged["max_errors"] = int(merged["max_errors"])
+    selected = set(_selected_conditions(merged["baseline"]))
+    gated = set(_selected_conditions(merged["gate_on"]))
+    missing = sorted(gated - selected)
+    if missing:
+        raise RuntimeError("Cannot gate on conditions that were not run: " + ", ".join(missing))
     return merged
 
 
@@ -113,8 +127,6 @@ def cmd_lint(args: argparse.Namespace) -> int:
         model_override=cfg["model"],
         force_dry_run=bool(cfg["dry_run"]),
         benchmark_id=cfg["benchmark"],
-        out_prefix=None,
-        update_latest=False,
         reports_dir_override=root_dir / "reports",
         conditions=_selected_conditions(cfg["baseline"]),
         cli_args={
@@ -180,7 +192,14 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
 def cmd_report(args: argparse.Namespace) -> int:
     input_path = Path(args.input).expanduser().resolve()
-    data = json.loads(input_path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(input_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"Report input does not exist: {input_path}") from exc
+    except OSError as exc:
+        raise RuntimeError(f"Could not read report input {input_path}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Invalid JSON in report input {input_path}: {exc}") from exc
 
     if "report" in data and isinstance(data["report"], dict):
         report = data["report"]
@@ -211,7 +230,7 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agent-doc-lint", description="CI-friendly agent documentation linter")
+    parser = argparse.ArgumentParser(prog="llm-doc-evaluator", description="CI-friendly documentation reliability evaluator")
     sub = parser.add_subparsers(dest="command", required=True)
 
     lint = sub.add_parser("lint", help="Run evaluation and apply CI thresholds")
@@ -233,7 +252,6 @@ def build_parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", help="Render report.md/report.txt from an existing results JSON")
     report.add_argument("--input", type=str, required=True)
     report.add_argument("--out-dir", type=str, default=None)
-    report.add_argument("--baseline", choices=sorted(BASELINE_CHOICES), default=None)
     report.add_argument("--gate-on", choices=sorted(BASELINE_CHOICES), default=None)
     report.add_argument("--min-score", type=float, default=None)
     report.add_argument("--min-perfect", type=float, default=None)

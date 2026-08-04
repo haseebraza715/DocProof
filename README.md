@@ -28,14 +28,18 @@ cd agent-doc-eval
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python3 -m src.cli lint --trials 5 --baseline BOTH --benchmark notion_create_page --dry-run --ci
+python3 -m agent_doc_eval.cli lint --trials 5 --baseline BOTH --gate-on OPT --benchmark notion_create_page --dry-run --ci
 ```
+
+This quickstart exits `0` because it gates on the optimized sample. To
+demonstrate the deliberately failing RAW fixture, use `--gate-on RAW`; that
+prints `FINAL=FAIL` and intentionally exits `1`.
 
 ## Live Evaluation Example
 
 ```bash
 cd agent-doc-eval
-python3 -m src.cli lint --trials 30 --baseline BOTH --model gpt-4o --benchmark k8s_deployment --ci
+python3 -m agent_doc_eval.cli lint --trials 30 --baseline BOTH --model gpt-4o --benchmark k8s_deployment --ci
 ```
 
 ## Documentation Map

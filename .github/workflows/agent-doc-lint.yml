@@ -1,0 +1,29 @@
+name: agent-doc-lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-doc-eval
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m ruff check .
+      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark notion_create_page --gate-on OPT
+      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark k8s_deployment --gate-on OPT
+      - run: pytest -q
+      - name: Upload lint artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-doc-evaluator-reports
+          path: agent-doc-eval/reports/runs/
+          if-no-files-found: warn

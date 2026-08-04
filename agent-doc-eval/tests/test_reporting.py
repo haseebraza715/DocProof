@@ -1,5 +1,5 @@
-from src.reporting import build_report_txt
-from src.thresholds import evaluate_thresholds
+from agent_doc_eval.reporting import build_report_txt
+from agent_doc_eval.thresholds import evaluate_thresholds
 
 
 def test_report_txt_stable_format() -> None:

@@ -1,4 +1,4 @@
-# DocProof Diagrams
+# llm-doc-evaluator Diagrams
 
 ## High-Level Architecture
 

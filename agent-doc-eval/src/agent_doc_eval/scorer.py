@@ -4,8 +4,7 @@ import ast
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
-
+from typing import Any
 
 TOTAL_SCORE_POINTS = 200
 REQUIRED_PROPERTIES = ["Name", "Status", "Tags", "Due", "Effort", "Spec", "Notes", "Owner"]
@@ -16,8 +15,8 @@ BANNED_TOKENS = ["databaseId", "notion_version", "bearerToken", "endpoint", "met
 class ScoreResult:
     total: int
     passed: int
-    failed_checks: List[str]
-    checks: Dict[str, bool]
+    failed_checks: list[str]
+    checks: dict[str, bool]
 
 
 @dataclass
@@ -32,17 +31,17 @@ class ExtractedArtifacts:
     parse_ok: bool
     post_found: bool
     post_uses_json_kw: bool
-    url: Optional[str]
-    headers: Optional[dict]
-    payload: Optional[dict]
+    url: str | None
+    headers: dict | None
+    payload: dict | None
 
 
 class _ExtractionVisitor(ast.NodeVisitor):
     def __init__(self) -> None:
-        self.string_vars: Dict[str, str] = {}
-        self.dict_vars: Dict[str, dict] = {}
-        self.post_calls: List[ast.Call] = []
-        self.dict_literals: List[dict] = []
+        self.string_vars: dict[str, str] = {}
+        self.dict_vars: dict[str, dict] = {}
+        self.post_calls: list[ast.Call] = []
+        self.dict_literals: list[dict] = []
 
     def visit_Assign(self, node: ast.Assign) -> None:
         if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -68,7 +67,7 @@ class _ExtractionVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def _eval_node(node: ast.AST, string_vars: Dict[str, str], dict_vars: Dict[str, dict]) -> Any:
+def _eval_node(node: ast.AST, string_vars: dict[str, str], dict_vars: dict[str, dict]) -> Any:
     if isinstance(node, ast.Constant):
         return node.value
     if isinstance(node, ast.Name):
@@ -82,7 +81,7 @@ def _eval_node(node: ast.AST, string_vars: Dict[str, str], dict_vars: Dict[str, 
     if isinstance(node, ast.Tuple):
         return tuple(_eval_node(elt, string_vars, dict_vars) for elt in node.elts)
     if isinstance(node, ast.Dict):
-        out: Dict[Any, Any] = {}
+        out: dict[Any, Any] = {}
         for k, v in zip(node.keys, node.values):
             key_eval = _eval_node(k, string_vars, dict_vars) if k is not None else None
             if not isinstance(key_eval, str):
@@ -90,7 +89,7 @@ def _eval_node(node: ast.AST, string_vars: Dict[str, str], dict_vars: Dict[str, 
             out[key_eval] = _eval_node(v, string_vars, dict_vars)
         return out
     if isinstance(node, ast.JoinedStr):
-        parts: List[str] = []
+        parts: list[str] = []
         for val in node.values:
             if isinstance(val, ast.Constant) and isinstance(val.value, str):
                 parts.append(val.value)
@@ -115,7 +114,7 @@ def _is_json_dumps_call(node: ast.AST) -> bool:
     )
 
 
-def _resolve_string(node: ast.AST, string_vars: Dict[str, str]) -> Optional[str]:
+def _resolve_string(node: ast.AST, string_vars: dict[str, str]) -> str | None:
     lit = _eval_node(node, string_vars, {})
     if isinstance(lit, str):
         return lit
@@ -124,7 +123,7 @@ def _resolve_string(node: ast.AST, string_vars: Dict[str, str]) -> Optional[str]
     return None
 
 
-def _resolve_dict_from_node(node: ast.AST, dict_vars: Dict[str, dict]) -> Optional[dict]:
+def _resolve_dict_from_node(node: ast.AST, dict_vars: dict[str, dict]) -> dict | None:
     lit = _eval_node(node, {}, dict_vars)
     if isinstance(lit, dict):
         return lit
@@ -136,11 +135,11 @@ def _resolve_dict_from_node(node: ast.AST, dict_vars: Dict[str, dict]) -> Option
 
 
 def _extract_from_post_call(
-    call: ast.Call, string_vars: Dict[str, str], dict_vars: Dict[str, dict]
-) -> tuple[Optional[str], Optional[dict], Optional[dict], bool]:
-    url: Optional[str] = None
-    headers: Optional[dict] = None
-    payload: Optional[dict] = None
+    call: ast.Call, string_vars: dict[str, str], dict_vars: dict[str, dict]
+) -> tuple[str | None, dict | None, dict | None, bool]:
+    url: str | None = None
+    headers: dict | None = None
+    payload: dict | None = None
     uses_json_kw = False
 
     if call.args:
@@ -189,8 +188,8 @@ def _strip_code_fences(text: str) -> str:
     return text
 
 
-def _extract_largest_json_like_object(text: str) -> Optional[dict]:
-    best: Optional[dict] = None
+def _extract_largest_json_like_object(text: str) -> dict | None:
+    best: dict | None = None
     for match in re.finditer(r"\{", text):
         start = match.start()
         depth = 0
@@ -229,9 +228,9 @@ def extract_artifacts(code_text: str) -> ExtractedArtifacts:
 
     post_found = len(visitor.post_calls) > 0
     post_uses_json_kw = False
-    extracted_url: Optional[str] = None
-    extracted_headers: Optional[dict] = None
-    extracted_payload: Optional[dict] = None
+    extracted_url: str | None = None
+    extracted_headers: dict | None = None
+    extracted_payload: dict | None = None
 
     for call in visitor.post_calls:
         url, headers, payload, uses_json_kw = _extract_from_post_call(call, visitor.string_vars, visitor.dict_vars)
@@ -266,7 +265,7 @@ def extract_artifacts(code_text: str) -> ExtractedArtifacts:
     )
 
 
-def _scan_strings(node: Any, out: List[str]) -> None:
+def _scan_strings(node: Any, out: list[str]) -> None:
     if isinstance(node, dict):
         for k, v in node.items():
             out.append(str(k))
@@ -279,7 +278,7 @@ def _scan_strings(node: Any, out: List[str]) -> None:
 
 
 def _contains_banned_tokens(payload: Any) -> bool:
-    strings: List[str] = []
+    strings: list[str] = []
     _scan_strings(payload, strings)
     hay = "\n".join(strings).lower()
     return any(token.lower() in hay for token in BANNED_TOKENS)
@@ -322,7 +321,7 @@ def _is_effort_three(value: Any) -> bool:
     return False
 
 
-def _extract_text_content(item: Any) -> Optional[str]:
+def _extract_text_content(item: Any) -> str | None:
     if not isinstance(item, dict):
         return None
     text_obj = item.get("text")
@@ -340,7 +339,7 @@ def score_output(output_text: str) -> ScoreResult:
     headers = artifacts.headers if isinstance(artifacts.headers, dict) else {}
     properties = payload.get("properties") if isinstance(payload.get("properties"), dict) else {}
 
-    checks: List[Check] = [
+    checks: list[Check] = [
         Check("has_requests_post_call", artifacts.post_found or "requests.post(" in cleaned_output, 8),
         Check(
             "url_is_notion_pages",
@@ -417,7 +416,7 @@ def score_output(output_text: str) -> ScoreResult:
     notes_obj = properties.get("Notes") if isinstance(properties, dict) else None
     notes_ok = False
     if isinstance(notes_obj, dict) and isinstance(notes_obj.get("rich_text"), list) and notes_obj["rich_text"]:
-        parts: List[str] = []
+        parts: list[str] = []
         for item in notes_obj["rich_text"]:
             content = _extract_text_content(item)
             if isinstance(content, str):
@@ -456,7 +455,7 @@ def score_output(output_text: str) -> ScoreResult:
     )
 
 
-def summarize_condition(trials: List[dict]) -> dict:
+def summarize_condition(trials: list[dict]) -> dict:
     if not trials:
         return {
             "n": 0,
@@ -473,8 +472,8 @@ def summarize_condition(trials: List[dict]) -> dict:
     avg = sum(ratios) / len(ratios) if ratios else 0.0
     perfect_count = sum(1 for t in trials if t["score"].get("is_perfect", False))
 
-    failure_counts: Dict[str, int] = {}
-    error_counts: Dict[str, int] = {}
+    failure_counts: dict[str, int] = {}
+    error_counts: dict[str, int] = {}
     for t in trials:
         for reason in t["score"].get("failed_checks", []):
             failure_counts[reason] = failure_counts.get(reason, 0) + 1
@@ -501,76 +500,6 @@ def summarize_condition(trials: List[dict]) -> dict:
         "error_count": sum(error_counts.values()),
         "top_error_reasons": top_errors,
     }
-
-
-def format_markdown_report(report: dict) -> str:
-    raw = report["summary"]["RAW"]
-    opt = report["summary"]["OPT"]
-
-    lines = [
-        "# Agent-Doc Eval Report",
-        "",
-        f"- Model: `{report['meta']['model']}`",
-        f"- Trials per condition: `{report['meta']['trials_per_condition']}`",
-        f"- Dry run: `{report['meta']['dry_run']}`",
-        f"- Score scale: `0..{TOTAL_SCORE_POINTS}`",
-        "",
-        "## Summary",
-        "",
-        "| Condition | N | Avg Score | Avg % | Perfect % |",
-        "|---|---:|---:|---:|---:|",
-        f"| RAW | {raw['n']} | {raw['avg_score']:.4f} | {raw['avg_percent']:.2f}% | {raw['perfect_percent']:.2f}% |",
-        f"| OPT | {opt['n']} | {opt['avg_score']:.4f} | {opt['avg_percent']:.2f}% | {opt['perfect_percent']:.2f}% |",
-        "",
-        "## Per-trial Scores",
-        "",
-        "| Condition | Trial | Pass/Fail | Passed | Total | Failed Checks |",
-        "|---|---:|---|---:|---:|---|",
-    ]
-
-    for condition in ("RAW", "OPT"):
-        for item in report["results"][condition]:
-            failed = ", ".join(item["score"]["failed_checks"]) or "-"
-            pass_fail = "PASS" if item["score"].get("is_perfect", False) else "FAIL"
-            lines.append(
-                f"| {condition} | {item['trial']} | {pass_fail} | {item['score']['passed']} | {item['score']['total']} | {failed} |"
-            )
-
-    lines.extend([
-        "",
-        "## Top Failure Reasons",
-        "",
-        "### RAW",
-    ])
-    if raw["top_failure_reasons"]:
-        for item in raw["top_failure_reasons"]:
-            lines.append(f"- `{item['check']}`: {item['count']}")
-    else:
-        lines.append("- None")
-
-    lines.extend(["", "### OPT"])
-    if opt["top_failure_reasons"]:
-        for item in opt["top_failure_reasons"]:
-            lines.append(f"- `{item['check']}`: {item['count']}")
-    else:
-        lines.append("- None")
-
-    lines.extend([
-        "",
-        "## API/Provider Errors",
-        "",
-        f"- RAW errors: {raw['error_count']}",
-    ])
-    if raw["top_error_reasons"]:
-        for item in raw["top_error_reasons"]:
-            lines.append(f"- RAW error reason `{item['error']}`: {item['count']}")
-
-    lines.append(f"- OPT errors: {opt['error_count']}")
-    if opt["top_error_reasons"]:
-        for item in opt["top_error_reasons"]:
-            lines.append(f"- OPT error reason `{item['error']}`: {item['count']}")
-
-    return "\n".join(lines) + "\n"
 
 
 def to_serializable_score(score: ScoreResult) -> dict:
