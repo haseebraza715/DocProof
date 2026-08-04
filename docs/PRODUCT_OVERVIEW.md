@@ -1,14 +1,14 @@
-# DocProof Product Overview
+# llm-doc-evaluator Product Overview
 
 ## What This Does
 
-DocProof measures whether documentation changes make AI agent task execution better.
+llm-doc-evaluator measures whether documentation changes make AI agent task execution better.
 
 Instead of subjective doc review, it runs repeated benchmark trials and scores output quality against strict checks.
 
 ## Core Concept
 
-DocProof evaluates two documentation conditions:
+llm-doc-evaluator evaluates two documentation conditions:
 
 - **RAW**: current or unoptimized docs
 - **OPT**: structured/optimized docs
@@ -19,7 +19,7 @@ If OPT consistently outperforms RAW on meaningful benchmarks, the optimization i
 
 Many doc changes look better but do not improve execution.
 
-DocProof turns that into measurable evidence:
+llm-doc-evaluator turns that into measurable evidence:
 
 - average score
 - perfect-rate

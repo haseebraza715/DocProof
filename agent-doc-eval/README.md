@@ -12,8 +12,8 @@
 ### Lint
 
 ```bash
-python3 -m src.cli lint --dry-run --ci --benchmark notion_create_page --trials 5
-python3 -m src.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5
+python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark notion_create_page --trials 5 --gate-on OPT
+python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5 --gate-on OPT
 ```
 
 Key flags:
@@ -27,20 +27,23 @@ Key flags:
 
 Examples:
 - Gate only on RAW (default):
-  - `python3 -m src.cli lint --ci --dry-run --benchmark notion_create_page --gate-on RAW`
+  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on RAW`
 - Gate on BOTH:
-  - `python3 -m src.cli lint --ci --dry-run --benchmark notion_create_page --gate-on BOTH`
+  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on BOTH`
 
 Exit code:
 - `0` = pass
 - `1` = fail
+
+The optimized quickstarts above exit `0`. RAW dry-run samples are deliberately
+imperfect; gating on RAW is a failure demonstration and normally exits `1`.
 
 ### Report
 
 Render report files from an existing results JSON (no model calls):
 
 ```bash
-python3 -m src.cli report --input reports/latest.json --ci --gate-on BOTH
+python3 -m agent_doc_eval.cli report --input reports/latest.json --ci --gate-on BOTH
 ```
 
 ## Outputs
@@ -77,7 +80,7 @@ pytest -q
 
 ## CI
 
-Workflow: `.github/workflows/agent-doc-lint.yml`
+Workflow: repository-root `.github/workflows/agent-doc-lint.yml`
 
 It runs:
 - dry-run Notion lint
