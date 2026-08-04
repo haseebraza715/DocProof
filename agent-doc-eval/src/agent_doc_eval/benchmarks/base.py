@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Dict
 
 from ..scorer import ScoreResult
 
@@ -10,7 +9,8 @@ from ..scorer import ScoreResult
 class Benchmark(ABC):
     benchmark_id: str
     display_name: str
-    suggestions_map: Dict[str, str]
+    suggestions_map: dict[str, str]
+    system_prompt: str
 
     @abstractmethod
     def load_inputs(self, data_dir: Path) -> dict:

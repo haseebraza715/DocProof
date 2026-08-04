@@ -12,6 +12,7 @@ class NotionCreatePageBenchmark(Benchmark):
     benchmark_id = "notion_create_page"
     display_name = "Notion Create Page"
     suggestions_map = {}
+    system_prompt = "Generate Python code containing valid Notion JSON payloads that strictly follow the provided specification."
 
     def load_inputs(self, data_dir: Path) -> dict:
         raw_doc_path = data_dir / "raw_doc.txt"

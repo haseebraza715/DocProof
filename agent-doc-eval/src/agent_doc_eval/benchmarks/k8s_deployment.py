@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import yaml
 
 from ..scorer import Check, ScoreResult
 from .base import Benchmark
-
 
 TOTAL_SCORE_POINTS = 200
 BANNED_TOKENS = ["service", "ingress", "helm", "kustomize"]
@@ -17,6 +16,7 @@ BANNED_TOKENS = ["service", "ingress", "helm", "kustomize"]
 class K8sDeploymentBenchmark(Benchmark):
     benchmark_id = "k8s_deployment"
     display_name = "Kubernetes Deployment YAML"
+    system_prompt = "Generate exactly one valid Kubernetes manifest. Output ONLY YAML with no Markdown fences or explanation."
     suggestions_map = {
         "yaml_parses": "Require output to be a single valid YAML manifest and forbid markdown fences.",
         "selector_match_labels": "Specify spec.selector.matchLabels.app must exactly match template label app=webapp.",
@@ -77,7 +77,7 @@ class K8sDeploymentBenchmark(Benchmark):
         parsed = self._parse_yaml(text)
         doc = parsed if isinstance(parsed, dict) else {}
 
-        checks: List[Check] = []
+        checks: list[Check] = []
         checks.append(Check("yaml_parses", isinstance(parsed, dict), 20))
 
         checks.append(Check("api_version_apps_v1", doc.get("apiVersion") == "apps/v1", 10))
@@ -115,7 +115,7 @@ class K8sDeploymentBenchmark(Benchmark):
 
         env_ok = False
         if isinstance(target, dict) and isinstance(target.get("env"), list):
-            env_map: Dict[str, Any] = {}
+            env_map: dict[str, Any] = {}
             for item in target["env"]:
                 if isinstance(item, dict) and isinstance(item.get("name"), str):
                     env_map[item["name"]] = item.get("value")
@@ -177,7 +177,7 @@ class K8sDeploymentBenchmark(Benchmark):
             raise RuntimeError(f"k8s scoring misconfigured: expected {TOTAL_SCORE_POINTS}, got {total}")
         return ScoreResult(total=total, passed=passed, failed_checks=failed, checks={c.name: c.passed for c in checks})
 
-    def _parse_yaml(self, text: str) -> Optional[dict]:
+    def _parse_yaml(self, text: str) -> dict | None:
         try:
             parsed = yaml.safe_load(text)
         except Exception:
@@ -197,7 +197,7 @@ class K8sDeploymentBenchmark(Benchmark):
         return text
 
     @staticmethod
-    def _find_container(containers: list, name: str) -> Optional[dict]:
+    def _find_container(containers: list, name: str) -> dict | None:
         for container in containers:
             if isinstance(container, dict) and container.get("name") == name:
                 return container
@@ -220,7 +220,7 @@ class K8sDeploymentBenchmark(Benchmark):
 
     @staticmethod
     def _contains_banned_tokens(payload: Any) -> bool:
-        values: List[str] = []
+        values: list[str] = []
 
         def _walk(node: Any) -> None:
             if isinstance(node, dict):
