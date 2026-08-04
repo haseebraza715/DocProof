@@ -1,8 +1,7 @@
 from pathlib import Path
 
-from src.benchmarks import available_benchmark_ids, get_benchmark
-from src.run_experiment import run
-
+from agent_doc_eval.benchmarks import available_benchmark_ids, get_benchmark
+from agent_doc_eval.run_experiment import run
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -50,7 +49,6 @@ def test_run_experiment_selects_requested_benchmark(tmp_path: Path) -> None:
         model_override=None,
         force_dry_run=True,
         benchmark_id="notion_create_page",
-        update_latest=False,
         reports_dir_override=tmp_path,
     )
     k8s_artifacts = run(
@@ -58,9 +56,23 @@ def test_run_experiment_selects_requested_benchmark(tmp_path: Path) -> None:
         model_override=None,
         force_dry_run=True,
         benchmark_id="k8s_deployment",
-        update_latest=False,
         reports_dir_override=tmp_path,
     )
 
     assert notion_artifacts.report["meta"]["benchmark"] == "notion_create_page"
     assert k8s_artifacts.report["meta"]["benchmark"] == "k8s_deployment"
+
+
+def test_k8s_system_and_user_prompts_never_request_json_output() -> None:
+    benchmark = get_benchmark("k8s_deployment")
+    prompts = benchmark.build_prompts("task", "raw", {"spec": "value"})
+    assert "JSON" not in benchmark.system_prompt
+    assert "Output ONLY YAML" in benchmark.system_prompt
+    assert all("valid JSON payloads" not in prompt for prompt in prompts.values())
+
+
+def test_notion_sample_scores_are_characterized() -> None:
+    benchmark = get_benchmark("notion_create_page")
+    sample_dir = benchmark.sample_outputs_dir(DATA_DIR)
+    assert benchmark.score_output("RAW", (sample_dir / "raw_1.txt").read_text()).passed == 168
+    assert benchmark.score_output("OPT", (sample_dir / "opt_1.txt").read_text()).passed == 200
