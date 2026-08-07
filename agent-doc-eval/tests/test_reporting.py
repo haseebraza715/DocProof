@@ -36,6 +36,7 @@ def test_report_txt_stable_format() -> None:
         [
             "MODEL=demo-model",
             "TRIALS=20",
+            "DRY_RUN=false",
             "GATE_ON=BOTH",
             "RAW_AVG=90 RAW_PERFECT=0",
             "OPT_AVG=100 OPT_PERFECT=100",
@@ -48,3 +49,33 @@ def test_report_txt_stable_format() -> None:
         ]
     )
     assert txt == expected
+
+
+def test_report_txt_marks_unrun_condition_as_na() -> None:
+    report = {
+        "meta": {"model": "demo-model", "trials_per_condition": 3, "dry_run": True, "conditions_run": ["OPT"]},
+        "summary": {
+            "OPT": {
+                "avg_percent": 100.0,
+                "perfect_percent": 100.0,
+                "error_count": 0,
+                "top_failure_reasons": [],
+            }
+        },
+    }
+    gate = evaluate_thresholds(
+        summary=report["summary"],
+        gate_on="OPT",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    txt = build_report_txt(report, gate)
+
+    assert "DRY_RUN=true" in txt
+    assert "RAW_AVG=n/a RAW_PERFECT=n/a" in txt
+    assert "RAW_TOP_FAILS=n/a" in txt
+    assert "raw=n/a opt=OK" in txt
+    assert "GATE_RESULTS=opt=OK" in txt
+    assert "FINAL=PASS" in txt
+    assert "RAW_AVG=0" not in txt

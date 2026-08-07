@@ -5,6 +5,8 @@ Locks in the demo's headline result: on the bundled k8s_deployment fixtures,
 with the gate exiting 0 when gated on OPT and 1 when gated on RAW.
 """
 
+import json
+
 import pytest
 
 from agent_doc_eval.cli import build_parser, cmd_lint
@@ -61,3 +63,29 @@ def test_cli_uses_root_env_var_for_artifacts(monkeypatch, tmp_path) -> None:
     assert (tmp_path / "reports" / "latest.json").exists() is False  # --no-update-latest
     runs = list((tmp_path / "reports" / "runs").glob("*/results.json"))
     assert len(runs) == 1, "artifacts must land under the AGENT_DOC_EVAL_ROOT tree"
+
+
+def test_baseline_opt_report_does_not_fabricate_raw_numbers(tmp_path) -> None:
+    args = build_parser().parse_args(
+        [
+            "lint",
+            "--dry-run",
+            "--trials",
+            "2",
+            "--baseline",
+            "OPT",
+            "--gate-on",
+            "OPT",
+            "--benchmark",
+            "notion_create_page",
+            "--out-dir",
+            str(tmp_path),
+            "--no-update-latest",
+        ]
+    )
+    assert cmd_lint(args) == 0
+    payload = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert set(payload["report"]["summary"]) == {"OPT"}, "summary must not fabricate unrun conditions"
+    report_txt = (tmp_path / "report.txt").read_text(encoding="utf-8")
+    assert "RAW_AVG=n/a RAW_PERFECT=n/a" in report_txt
+    assert "raw=n/a opt=OK" in report_txt
