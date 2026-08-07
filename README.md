@@ -5,7 +5,9 @@
 
 **Prove a doc change improved model behavior, or block it in CI.**
 
-![llm-doc-evaluator demo](docs/demo.gif)
+<video controls autoplay muted loop playsinline width="100%" src="https://github.com/haseebraza715/llm-doc-evaluator/raw/main/docs/demo.mp4"></video>
+
+Prefer a GIF? [docs/demo.gif](docs/demo.gif)
 
 ## ▶ Try it in 60 seconds
 
