@@ -8,6 +8,7 @@ with the gate exiting 0 when gated on OPT and 1 when gated on RAW.
 import pytest
 
 from agent_doc_eval.cli import build_parser, cmd_lint
+from agent_doc_eval.config import resolve_root_dir
 
 
 def test_lint_refuses_live_run_without_api_key(monkeypatch, tmp_path) -> None:
@@ -28,3 +29,35 @@ def test_lint_refuses_live_run_without_api_key(monkeypatch, tmp_path) -> None:
     )
     with pytest.raises(RuntimeError, match="--dry-run"):
         cmd_lint(args)
+
+
+def test_root_dir_resolution_honors_env_var(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(tmp_path))
+    assert resolve_root_dir() == tmp_path.resolve()
+
+
+def test_cli_uses_root_env_var_for_artifacts(monkeypatch, tmp_path) -> None:
+    from pathlib import Path
+
+    real_data = Path(__file__).resolve().parent.parent / "data"
+    (tmp_path / "data").symlink_to(real_data, target_is_directory=True)
+    monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(tmp_path))
+    args = build_parser().parse_args(
+        [
+            "lint",
+            "--dry-run",
+            "--trials",
+            "1",
+            "--baseline",
+            "OPT",
+            "--gate-on",
+            "OPT",
+            "--benchmark",
+            "notion_create_page",
+            "--no-update-latest",
+        ]
+    )
+    assert cmd_lint(args) == 0
+    assert (tmp_path / "reports" / "latest.json").exists() is False  # --no-update-latest
+    runs = list((tmp_path / "reports" / "runs").glob("*/results.json"))
+    assert len(runs) == 1, "artifacts must land under the AGENT_DOC_EVAL_ROOT tree"
