@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 from .benchmarks import available_benchmark_ids
+from .config import AppConfig, load_config
 from .reporting import build_report_md, build_report_txt
 from .run_experiment import run
 from .thresholds import (
@@ -115,9 +117,32 @@ def _selected_conditions(baseline: str) -> tuple[str, ...]:
     return (baseline,)
 
 
+def _env_flag(name: str) -> bool:
+    return (os.getenv(name) or "").strip().lower() in {"1", "true", "yes", "y", "on"}
+
+
+def _fail_closed_key_check(cfg: dict, config: AppConfig) -> None:
+    """Refuse to silently evaluate fake sample outputs when the user asked for a live run.
+
+    Without an API key and without an explicit --dry-run (or DRY_RUN=true), load_config
+    auto-enables dry-run. That would make a `lint --ci` green on fabricated data while the
+    user believes a real model was evaluated, so we fail closed instead.
+    """
+    if config.dry_run and not bool(cfg["dry_run"]) and not _env_flag("DRY_RUN"):
+        raise RuntimeError(
+            "No OpenAI-compatible API key found (OPENAI_API_KEY / OPENROUTER_API_KEY) and --dry-run was not passed. "
+            "Refusing to run a fake offline evaluation: pass --dry-run to evaluate the bundled sample outputs, "
+            "or set an API key for a live model run."
+        )
+
+
 def cmd_lint(args: argparse.Namespace) -> int:
     root_dir = Path(__file__).resolve().parent.parent
     cfg = _merge_lint_config(args, root_dir)
+    _fail_closed_key_check(
+        cfg,
+        load_config(model_override=cfg["model"], trials_override=cfg["trials"], force_dry_run=bool(cfg["dry_run"])),
+    )
 
     timestamp = utc_timestamp_slug()
     run_dir = resolve_run_dir(root_dir=root_dir, out_dir=cfg["out_dir"], timestamp=timestamp)

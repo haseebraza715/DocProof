@@ -38,6 +38,11 @@ Exit code:
 The optimized quickstarts above exit `0`. RAW dry-run samples are deliberately
 imperfect; gating on RAW is a failure demonstration and normally exits `1`.
 
+Without an API key (`OPENAI_API_KEY` / `OPENROUTER_API_KEY`) the CLI refuses to
+run a "live" evaluation and exits with an error instead of silently substituting
+sample data — pass `--dry-run` explicitly to use the offline fixtures. Every
+`report.txt` includes a `DRY_RUN=true/false` line so CI output is self-labeling.
+
 ### Report
 
 Render report files from an existing results JSON (no model calls):
