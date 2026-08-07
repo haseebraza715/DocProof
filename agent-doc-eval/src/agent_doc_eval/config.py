@@ -48,15 +48,18 @@ def _as_float(value: str | None, default: float) -> float:
         return default
 
 
-def load_config(model_override: str | None = None, trials_override: int | None = None, force_dry_run: bool = False) -> AppConfig:
+def resolve_root_dir() -> Path:
     # Project root: AGENT_DOC_EVAL_ROOT wins (needed for wheel installs, which
     # do not ship the data/ directory); otherwise walk up from this file
     # (src/agent_doc_eval/config.py -> project root in a checkout).
     env_root = os.getenv("AGENT_DOC_EVAL_ROOT", "").strip()
     if env_root:
-        root = Path(env_root).expanduser().resolve()
-    else:
-        root = Path(__file__).resolve().parent.parent.parent
+        return Path(env_root).expanduser().resolve()
+    return Path(__file__).resolve().parent.parent.parent
+
+
+def load_config(model_override: str | None = None, trials_override: int | None = None, force_dry_run: bool = False) -> AppConfig:
+    root = resolve_root_dir()
     load_dotenv(root / ".env")
 
     api_key = (os.getenv("OPENAI_API_KEY") or os.getenv("OPENROUTER_API_KEY") or "").strip()

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .benchmarks import available_benchmark_ids
-from .config import AppConfig, load_config
+from .config import AppConfig, load_config, resolve_root_dir
 from .reporting import build_report_md, build_report_txt
 from .run_experiment import run
 from .thresholds import (
@@ -137,7 +137,7 @@ def _fail_closed_key_check(cfg: dict, config: AppConfig) -> None:
 
 
 def cmd_lint(args: argparse.Namespace) -> int:
-    root_dir = Path(__file__).resolve().parent.parent
+    root_dir = resolve_root_dir()
     cfg = _merge_lint_config(args, root_dir)
     _fail_closed_key_check(
         cfg,
@@ -231,7 +231,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     else:
         report = data
 
-    root_dir = Path(__file__).resolve().parent.parent
+    root_dir = resolve_root_dir()
     cfg = _merge_lint_config(args, root_dir)
     gate = evaluate_thresholds(
         summary=report.get("summary", {}),
