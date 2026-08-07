@@ -40,7 +40,7 @@ imperfect; gating on RAW is a failure demonstration and normally exits `1`.
 
 Without an API key (`OPENAI_API_KEY` / `OPENROUTER_API_KEY`) the CLI refuses to
 run a "live" evaluation and exits with an error instead of silently substituting
-sample data — pass `--dry-run` explicitly to use the offline fixtures. Every
+sample data. Pass `--dry-run` explicitly to use the offline fixtures. Every
 `report.txt` includes a `DRY_RUN=true/false` line so CI output is self-labeling.
 
 ### Report
