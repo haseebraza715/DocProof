@@ -93,7 +93,7 @@ def run(
                 f"score={score.passed}/{score.total}"
             )
 
-    summary = {key: summarize_condition(results[key]) for key in prompt_by_condition.keys()}
+    summary = {key: summarize_condition(results[key]) for key in active_conditions}
     report = {
         "meta": {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),

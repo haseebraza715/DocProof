@@ -10,6 +10,19 @@ def _summary_block(report: dict, condition: str) -> dict:
     return report.get("summary", {}).get(condition, {}) or {}
 
 
+def _conditions_run(report: dict) -> list[str]:
+    run = report.get("meta", {}).get("conditions_run")
+    if isinstance(run, list) and run:
+        return [str(c) for c in run]
+    return ["RAW", "OPT"]
+
+
+def _threshold_status(report: dict, gate: ThresholdGateResult, condition: str, field: str) -> str:
+    if condition not in _conditions_run(report):
+        return "n/a"
+    return "OK" if getattr(gate.per_condition[condition], field) else "FAIL"
+
+
 def _fmt_num(value: float) -> str:
     return f"{float(value):.2f}".rstrip("0").rstrip(".")
 
@@ -33,31 +46,46 @@ def _gate_results_line(gate: ThresholdGateResult) -> str:
 def build_report_txt(report: dict, gate: ThresholdGateResult, limit: int = 5) -> str:
     model = report.get("meta", {}).get("model", "")
     trials = int(report.get("meta", {}).get("trials_per_condition", 0))
-    raw = _summary_block(report, "RAW")
-    opt = _summary_block(report, "OPT")
+    dry_run = bool(report.get("meta", {}).get("dry_run", False))
+    run_conditions = _conditions_run(report)
 
-    raw_avg = _fmt_num(float(raw.get("avg_percent", 0.0)))
-    raw_perfect = _fmt_num(float(raw.get("perfect_percent", 0.0)))
-    opt_avg = _fmt_num(float(opt.get("avg_percent", 0.0)))
-    opt_perfect = _fmt_num(float(opt.get("perfect_percent", 0.0)))
+    def _avg_line(condition: str) -> str:
+        if condition not in run_conditions:
+            return f"{condition}_AVG=n/a {condition}_PERFECT=n/a"
+        block = _summary_block(report, condition)
+        return (
+            f"{condition}_AVG={_fmt_num(float(block.get('avg_percent', 0.0)))} "
+            f"{condition}_PERFECT={_fmt_num(float(block.get('perfect_percent', 0.0)))}"
+        )
+
+    def _top_fails(condition: str) -> str:
+        if condition not in run_conditions:
+            return f"{condition}_TOP_FAILS=n/a"
+        return f"{condition}_TOP_FAILS={_top_fails_line(_summary_block(report, condition), limit=limit)}"
 
     def _ok(v: bool) -> str:
         return "OK" if v else "FAIL"
 
+    def _status(condition: str, field: str) -> str:
+        if condition not in run_conditions:
+            return "n/a"
+        return _ok(getattr(gate.per_condition[condition], field))
+
     checks_line = (
-        f"CHECKS: min_score={gate.min_score:g}(min) raw={_ok(gate.per_condition['RAW'].avg_ok)} opt={_ok(gate.per_condition['OPT'].avg_ok)}; "
-        f"min_perfect={gate.min_perfect:g}(min) raw={_ok(gate.per_condition['RAW'].perfect_ok)} opt={_ok(gate.per_condition['OPT'].perfect_ok)}; "
-        f"max_errors={gate.max_errors}(max) raw={_ok(gate.per_condition['RAW'].errors_ok)} opt={_ok(gate.per_condition['OPT'].errors_ok)}"
+        f"CHECKS: min_score={gate.min_score:g}(min) raw={_status('RAW', 'avg_ok')} opt={_status('OPT', 'avg_ok')}; "
+        f"min_perfect={gate.min_perfect:g}(min) raw={_status('RAW', 'perfect_ok')} opt={_status('OPT', 'perfect_ok')}; "
+        f"max_errors={gate.max_errors}(max) raw={_status('RAW', 'errors_ok')} opt={_status('OPT', 'errors_ok')}"
     )
 
     lines = [
         f"MODEL={model}",
         f"TRIALS={trials}",
+        f"DRY_RUN={'true' if dry_run else 'false'}",
         f"GATE_ON={gate.gate_on}",
-        f"RAW_AVG={raw_avg} RAW_PERFECT={raw_perfect}",
-        f"OPT_AVG={opt_avg} OPT_PERFECT={opt_perfect}",
-        f"RAW_TOP_FAILS={_top_fails_line(raw, limit=limit)}",
-        f"OPT_TOP_FAILS={_top_fails_line(opt, limit=limit)}",
+        _avg_line("RAW"),
+        _avg_line("OPT"),
+        _top_fails("RAW"),
+        _top_fails("OPT"),
         _gate_results_line(gate),
         checks_line,
         f"FINAL={'PASS' if gate.passed else 'FAIL'}",
@@ -69,7 +97,21 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
     meta = report.get("meta", {})
     raw = _summary_block(report, "RAW")
     opt = _summary_block(report, "OPT")
+    run_conditions = _conditions_run(report)
     custom_suggestions: Mapping[str, str] = meta.get("benchmark_suggestions", {}) or {}
+
+    def _pct(condition: str) -> tuple[str, str, str]:
+        if condition not in run_conditions:
+            return "n/a", "n/a", "n/a"
+        block = _summary_block(report, condition)
+        return (
+            f"{float(block.get('avg_percent', 0.0)):.2f}%",
+            f"{float(block.get('perfect_percent', 0.0)):.2f}%",
+            str(int(block.get("error_count", 0))),
+        )
+
+    raw_avg, raw_perfect, raw_errors = _pct("RAW")
+    opt_avg, opt_perfect, opt_errors = _pct("OPT")
 
     lines: list[str] = [
         "# llm-doc-evaluator Report",
@@ -85,8 +127,8 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
         "",
         "| Condition | Avg % | Perfect % | Errors |",
         "|---|---:|---:|---:|",
-        f"| RAW | {float(raw.get('avg_percent', 0.0)):.2f}% | {float(raw.get('perfect_percent', 0.0)):.2f}% | {int(raw.get('error_count', 0))} |",
-        f"| OPT | {float(opt.get('avg_percent', 0.0)):.2f}% | {float(opt.get('perfect_percent', 0.0)):.2f}% | {int(opt.get('error_count', 0))} |",
+        f"| RAW | {raw_avg} | {raw_perfect} | {raw_errors} |",
+        f"| OPT | {opt_avg} | {opt_perfect} | {opt_errors} |",
         "",
         "## Gate Results",
         "",
@@ -103,9 +145,9 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
             "",
             "## Threshold Checks",
             "",
-            f"- `min_score >= {gate.min_score:g}`: RAW=`{'OK' if gate.per_condition['RAW'].avg_ok else 'FAIL'}` OPT=`{'OK' if gate.per_condition['OPT'].avg_ok else 'FAIL'}`",
-            f"- `min_perfect >= {gate.min_perfect:g}`: RAW=`{'OK' if gate.per_condition['RAW'].perfect_ok else 'FAIL'}` OPT=`{'OK' if gate.per_condition['OPT'].perfect_ok else 'FAIL'}`",
-            f"- `max_errors <= {gate.max_errors}`: RAW=`{'OK' if gate.per_condition['RAW'].errors_ok else 'FAIL'}` OPT=`{'OK' if gate.per_condition['OPT'].errors_ok else 'FAIL'}`",
+            f"- `min_score >= {gate.min_score:g}`: RAW=`{_threshold_status(report, gate, 'RAW', 'avg_ok')}` OPT=`{_threshold_status(report, gate, 'OPT', 'avg_ok')}`",
+            f"- `min_perfect >= {gate.min_perfect:g}`: RAW=`{_threshold_status(report, gate, 'RAW', 'perfect_ok')}` OPT=`{_threshold_status(report, gate, 'OPT', 'perfect_ok')}`",
+            f"- `max_errors <= {gate.max_errors}`: RAW=`{_threshold_status(report, gate, 'RAW', 'errors_ok')}` OPT=`{_threshold_status(report, gate, 'OPT', 'errors_ok')}`",
             "",
             "## Top Failure Reasons",
             "",
@@ -114,7 +156,9 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
     )
 
     raw_fails = raw.get("top_failure_reasons", []) or []
-    if raw_fails:
+    if "RAW" not in run_conditions:
+        lines.append("- Not run")
+    elif raw_fails:
         for item in raw_fails[:limit]:
             lines.append(f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}")
     else:
@@ -122,15 +166,18 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
 
     lines.extend(["", "### OPT"])
     opt_fails = opt.get("top_failure_reasons", []) or []
-    if opt_fails:
+    if "OPT" not in run_conditions:
+        lines.append("- Not run")
+    elif opt_fails:
         for item in opt_fails[:limit]:
             lines.append(f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}")
     else:
         lines.append("- None")
 
     lines.extend(["", "## Recommended Doc Fixes", ""])
-    for condition, block in (("RAW", raw), ("OPT", opt)):
+    for condition in run_conditions:
         lines.append(f"### {condition}")
+        block = _summary_block(report, condition)
         fixes = build_recommended_fixes(
             block.get("top_failure_reasons", []) or [],
             limit=limit,
