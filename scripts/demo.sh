@@ -37,6 +37,40 @@ fail(){ printf "${RED}${BOLD}  %s${RESET}\n" "$1"; }
 dim() { printf "${DIM}  %s${RESET}\n" "$1"; }
 rule(){ printf "${DIM}  -----------------------------------------------------------------${RESET}\n"; }
 
+# ---------------------------------------------------------------------------
+# Environment bootstrap (idempotent: a fresh clone just works)
+# ---------------------------------------------------------------------------
+ensure_env() {
+  if [[ ! -x "$PY" ]]; then
+    h2 "Bootstrapping environment (first run only)"
+    body "locating Python >= 3.10 and installing dependencies (network needed once)..."
+    local base_py=""
+    for cand in python3.12 python3.11 python3.10; do
+      if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+        base_py="$cand"
+        break
+      fi
+    done
+    if [[ -z "$base_py" ]] && python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+      base_py="python3"
+    fi
+    if [[ -z "$base_py" ]]; then
+      printf "${RED}${BOLD}  ERROR: the engine requires Python >= 3.10, but none was found (default python3 is %s).${RESET}\n" "$(python3 --version 2>&1)" >&2
+      printf "${RED}${BOLD}  Install python3.12/python3.11/python3.10 and re-run.${RESET}\n" >&2
+      exit 1
+    fi
+    "$base_py" -m venv "$ENGINE/.venv"
+  fi
+  if ! "$PY" -c 'import agent_doc_eval' >/dev/null 2>&1; then
+    "$PY" -m pip install --quiet --upgrade pip
+    "$PY" -m pip install --quiet -e "$ENGINE" || "$PY" -m pip install --quiet -r "$ENGINE/requirements.txt"
+  fi
+  if ! "$PY" -c 'import agent_doc_eval' >/dev/null 2>&1; then
+    printf "${RED}${BOLD}  ERROR: agent_doc_eval is not importable after install.${RESET}\n" >&2
+    printf "${RED}${BOLD}  Fix it with: %s -m pip install -e '%s'${RESET}\n" "$PY" "$ENGINE" >&2
+    exit 1
+  fi
+}
 
 # ---------------------------------------------------------------------------
 # Verify the gate exit code a run produced, so the demo proves its claims
@@ -107,6 +141,7 @@ show_results() {
 DEMO_OUT=$(mktemp -t llmdoc_demo.XXXXXX)
 trap 'rm -f "$DEMO_OUT"' EXIT
 
+ensure_env
 
 printf "${BOLD}${CYAN}${DIM}"
 cat <<'BANNER'
