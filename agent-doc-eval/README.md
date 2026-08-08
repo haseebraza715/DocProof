@@ -12,8 +12,8 @@
 ### Lint
 
 ```bash
-python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark notion_create_page --trials 5 --gate-on OPT
-python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5 --gate-on OPT
+python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark notion_create_page --trials 5 --gate-on OPT --no-update-latest
+python3 -m agent_doc_eval.cli lint --dry-run --ci --benchmark k8s_deployment --trials 5 --gate-on OPT --no-update-latest
 ```
 
 Key flags:
@@ -27,9 +27,9 @@ Key flags:
 
 Examples:
 - Gate only on RAW (default):
-  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on RAW`
+  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on RAW --no-update-latest`
 - Gate on BOTH:
-  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on BOTH`
+  - `python3 -m agent_doc_eval.cli lint --ci --dry-run --benchmark notion_create_page --gate-on BOTH --no-update-latest`
 
 Exit code:
 - `0` = pass
