@@ -1,33 +1,36 @@
-# Agent Doc Lint Report
+# llm-doc-evaluator Report
 
 - Benchmark: `k8s_deployment`
-- Model: `gpt-4o`
-- Trials: `30`
-- Dry run: `False`
-- Gate on: `RAW`
-- Final: `FAIL`
+- Model: `gpt-4o-mini`
+- Trials: `10`
+- Dry run: `True`
+- Gate on: `OPT`
+- Final: `PASS`
 
 ## Summary
 
 | Condition | Avg % | Perfect % | Errors |
 |---|---:|---:|---:|
-| RAW | 96.00% | 0.00% | 0 |
+| RAW | 72.00% | 0.00% | 0 |
 | OPT | 100.00% | 100.00% | 0 |
 
 ## Gate Results
 
-- `RAW`: `FAIL` (failed rules: `min_perfect`)
+- `OPT`: `PASS` (failed rules: `none`)
 
 ## Threshold Checks
 
-- `min_score >= 95`: RAW=`OK` OPT=`OK`
+- `min_score >= 95`: RAW=`FAIL` OPT=`OK`
 - `min_perfect >= 80`: RAW=`FAIL` OPT=`OK`
 - `max_errors <= 0`: RAW=`OK` OPT=`OK`
 
 ## Top Failure Reasons
 
 ### RAW
-- `security_context_non_root`: 30
+- `liveness_probe_exact`: 10
+- `readiness_probe_exact`: 10
+- `selector_match_labels`: 10
+- `strategy_rolling_update`: 10
 
 ### OPT
 - None
@@ -35,7 +38,10 @@
 ## Recommended Doc Fixes
 
 ### RAW
-- `security_context_non_root` (30): Set template.spec.securityContext.runAsNonRoot: true.
+- `liveness_probe_exact` (10): Place livenessProbe under the container and include exact path/port/timings.
+- `readiness_probe_exact` (10): Place readinessProbe under the container and include exact path/port/timings.
+- `selector_match_labels` (10): Specify spec.selector.matchLabels.app must exactly match template label app=webapp.
+- `strategy_rolling_update` (10): Set strategy.type to RollingUpdate and include rollingUpdate.maxSurge/maxUnavailable.
 
 ### OPT
 - No doc fixes suggested (no recurring failures).

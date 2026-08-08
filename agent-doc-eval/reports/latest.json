@@ -1,11 +1,11 @@
 {
   "meta": {
-    "run_dir": "/Users/x/Downloads/workspace/llm-doc-evaluator/agent-doc-eval/reports/runs/20260714_203812",
-    "timestamp": "20260714_203812"
+    "run_dir": "reports/runs/20260808_231409",
+    "timestamp": "20260808_231409"
   },
   "report": {
     "meta": {
-      "timestamp_utc": "2026-07-14T20:38:12.191923+00:00",
+      "timestamp_utc": "2026-08-08T23:14:09.832285+00:00",
       "model": "gpt-4o-mini",
       "dry_run": true,
       "trials_per_condition": 10,
@@ -27,6 +27,25 @@
         "strategy_rolling_update": "Set strategy.type to RollingUpdate and include rollingUpdate.maxSurge/maxUnavailable.",
         "security_context_non_root": "Set template.spec.securityContext.runAsNonRoot: true."
       },
+      "provenance": {
+        "run_type": "dry-run",
+        "git_base_commit": "ecd70e2cbc803f726173a512bbc64632c359b640",
+        "worktree_dirty_at_generation": true,
+        "implementation_sha256": "a7bf981268fbc505871852ec2715cd5abeb430cc8a1b816d8461eb91085ca073",
+        "config_snapshot": {
+          "model": "gpt-4o-mini",
+          "trials": 10
+        },
+        "input_sha256": {
+          "task": "8916e36459f783fc56ee530bea084afd4784bf6bff89d0e6ecaed4fc7be8f2c9",
+          "raw_doc": "0ed7042920f012c22522a01e84cc7ab253e98ddb6c77f602004010a89f013575",
+          "opt_doc": "5f3c4e2c40a4ed936102f41ce661719212f49929e4690de04b19101bd0707a4e"
+        },
+        "sample_output_sha256": {
+          "opt_1.txt": "4ec15d52a74da5ec043eccc7ccc0432e8939498282f28f12e836508175786b1a",
+          "raw_1.txt": "9758e69ffae188f93aa99183c4f866e146348ab372435d1644e736fa8cdfaa20"
+        }
+      },
       "cli_args": {
         "command": "lint",
         "trials": 10,
@@ -38,9 +57,9 @@
         "min_score": 95.0,
         "min_perfect": 80.0,
         "max_errors": 0,
-        "out_dir": "/Users/x/Downloads/workspace/llm-doc-evaluator/agent-doc-eval/reports/runs/20260714_203812",
+        "out_dir": "reports/runs/20260808_231409",
         "update_latest": true,
-        "ci": true
+        "ci": false
       }
     },
     "summary": {
