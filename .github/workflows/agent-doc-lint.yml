@@ -17,8 +17,8 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check .
-      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark notion_create_page --gate-on OPT
-      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark k8s_deployment --gate-on OPT
+      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark notion_create_page --gate-on OPT --no-update-latest
+      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark k8s_deployment --gate-on OPT --no-update-latest
       - run: pytest -q
       - name: Upload lint artifacts
         if: always()
