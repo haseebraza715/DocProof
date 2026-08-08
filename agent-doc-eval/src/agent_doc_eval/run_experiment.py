@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import json
+import subprocess
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -7,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .benchmarks import get_benchmark
-from .config import load_config
+from .config import AppConfig, load_config
 from .llm_client import LLMClient
 from .scorer import summarize_condition, to_serializable_score
 
@@ -33,6 +36,93 @@ def _normalize_error_reason(error: Exception) -> str:
     if "truncated" in lowered or "finish_reason=length" in lowered:
         return "output_truncated"
     return "other_runtime_error"
+
+
+def _git_head(root_dir: Path) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root_dir), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    commit = proc.stdout.strip()
+    return commit or None
+
+
+def _git_worktree_dirty(root_dir: Path) -> bool | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root_dir), "status", "--porcelain", "--untracked-files=normal"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return bool(proc.stdout.strip())
+
+
+def _content_sha256(value: Any) -> str:
+    if isinstance(value, str):
+        encoded = value.encode("utf-8")
+    else:
+        encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _sample_output_hashes(config: AppConfig) -> dict[str, str]:
+    if not config.dry_run:
+        return {}
+    return {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(config.sample_outputs_dir.glob("*.txt"))
+    }
+
+
+def _implementation_sha256(root_dir: Path) -> str:
+    """Fingerprint executable sources, tests, config, and deterministic fixtures."""
+    files = [path for base in ("src", "tests") for path in (root_dir / base).rglob("*.py") if path.is_file()]
+    files.extend(path for path in (root_dir / "data").rglob("*") if path.is_file())
+    files.extend(path for path in (root_dir / "pyproject.toml", root_dir / "agentdoclint.yaml") if path.is_file())
+    digest = hashlib.sha256()
+    for path in sorted(files):
+        digest.update(path.relative_to(root_dir).as_posix().encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _provenance(config: AppConfig, loaded_inputs: dict[str, Any]) -> dict:
+    config_snapshot: dict[str, Any] = {
+        "model": config.model,
+        "trials": config.n_trials,
+    }
+    if not config.dry_run:
+        config_snapshot.update(
+            {
+                "temperature": config.temperature,
+                "max_tokens": config.max_tokens,
+                "max_retries": config.max_retries,
+                "timeout_seconds": config.timeout_seconds,
+            }
+        )
+    return {
+        "run_type": "dry-run" if config.dry_run else "live",
+        "git_base_commit": _git_head(config.root_dir),
+        "worktree_dirty_at_generation": _git_worktree_dirty(config.root_dir),
+        "implementation_sha256": _implementation_sha256(config.root_dir),
+        "config_snapshot": config_snapshot,
+        "input_sha256": {key: _content_sha256(loaded_inputs[key]) for key in ("task", "raw_doc", "opt_doc")},
+        "sample_output_sha256": _sample_output_hashes(config),
+    }
 
 
 def run(
@@ -88,10 +178,7 @@ def run(
                 }
             )
 
-            print(
-                f"[{condition}] trial={trial}/{config.n_trials} "
-                f"score={score.passed}/{score.total}"
-            )
+            print(f"[{condition}] trial={trial}/{config.n_trials} score={score.passed}/{score.total}")
 
     summary = {key: summarize_condition(results[key]) for key in active_conditions}
     report = {
@@ -103,6 +190,7 @@ def run(
             "benchmark": benchmark.benchmark_id,
             "conditions_run": active_conditions,
             "benchmark_suggestions": benchmark.suggestions_map,
+            "provenance": _provenance(config, loaded),
         },
         "summary": summary,
         "results": results,

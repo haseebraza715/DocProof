@@ -146,6 +146,10 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
     timestamp = utc_timestamp_slug()
     run_dir = resolve_run_dir(root_dir=root_dir, out_dir=cfg["out_dir"], timestamp=timestamp)
+    try:
+        recorded_run_dir = str(run_dir.relative_to(root_dir))
+    except ValueError:
+        recorded_run_dir = str(run_dir)
 
     artifacts = run(
         trials=cfg["trials"],
@@ -165,7 +169,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
             "min_score": cfg["min_score"],
             "min_perfect": cfg["min_perfect"],
             "max_errors": cfg["max_errors"],
-            "out_dir": str(run_dir),
+            "out_dir": recorded_run_dir,
             "update_latest": bool(cfg["update_latest"]),
             "ci": bool(cfg["ci"]),
         },
@@ -185,7 +189,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
 
     lint_results = {
         "meta": {
-            "run_dir": str(run_dir),
+            "run_dir": recorded_run_dir,
             "timestamp": timestamp,
         },
         "report": report,
@@ -255,7 +259,9 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="llm-doc-evaluator", description="CI-friendly documentation reliability evaluator")
+    parser = argparse.ArgumentParser(
+        prog="llm-doc-evaluator", description="CI-friendly documentation reliability evaluator"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     lint = sub.add_parser("lint", help="Run evaluation and apply CI thresholds")
