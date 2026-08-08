@@ -6,10 +6,11 @@ with the gate exiting 0 when gated on OPT and 1 when gated on RAW.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
-from agent_doc_eval.cli import build_parser, cmd_lint
+from agent_doc_eval.cli import build_parser, cmd_lint, cmd_report
 from agent_doc_eval.config import resolve_root_dir
 from agent_doc_eval.run_experiment import run
 
@@ -132,9 +133,53 @@ def test_root_dir_resolution_honors_env_var(monkeypatch, tmp_path) -> None:
     assert resolve_root_dir() == tmp_path.resolve()
 
 
-def test_cli_uses_root_env_var_for_artifacts(monkeypatch, tmp_path) -> None:
-    from pathlib import Path
+def test_latest_json_and_md_describe_same_dry_run(tmp_path) -> None:
+    """The tracked latest.json and latest.md must be evidence from the SAME run.
 
+    Regenerating the markdown from latest.json (the documented `report` command
+    path) must reproduce the tracked latest.md exactly, and the record must be a
+    deterministic dry-run fixture run with provenance attached. This pins the
+    checked-in evidence so a stale or hand-edited report cannot silently diverge.
+    """
+    reports_dir = Path(__file__).resolve().parent.parent / "reports"
+    latest_json = reports_dir / "latest.json"
+    latest_md = reports_dir / "latest.md"
+    assert latest_json.exists(), "tracked latest.json must exist"
+    assert latest_md.exists(), "tracked latest.md must exist"
+
+    payload = json.loads(latest_json.read_text(encoding="utf-8"))
+    meta = payload["report"]["meta"]
+    assert meta["dry_run"] is True, "tracked latest evidence must be a deterministic dry-run"
+    assert meta["provenance"]["run_type"] == "dry-run"
+    assert isinstance(meta["provenance"]["git_base_commit"], str) and meta["provenance"]["git_base_commit"]
+    assert isinstance(meta["provenance"]["worktree_dirty_at_generation"], bool)
+    assert len(meta["provenance"]["implementation_sha256"]) == 64
+    assert meta["provenance"]["config_snapshot"]["model"] == meta["model"]
+    assert meta["provenance"]["input_sha256"]
+    assert meta["provenance"]["sample_output_sha256"]
+
+    fresh = run(
+        trials=meta["trials_per_condition"],
+        model_override=meta["model"],
+        force_dry_run=True,
+        benchmark_id=meta["benchmark"],
+        conditions=meta["conditions_run"],
+    ).report
+    assert fresh["summary"] == payload["report"]["summary"]
+    assert fresh["results"] == payload["report"]["results"]
+    assert fresh["meta"]["provenance"]["implementation_sha256"] == meta["provenance"]["implementation_sha256"]
+    assert fresh["meta"]["provenance"]["input_sha256"] == meta["provenance"]["input_sha256"]
+    assert fresh["meta"]["provenance"]["sample_output_sha256"] == meta["provenance"]["sample_output_sha256"]
+
+    args = build_parser().parse_args(
+        ["report", "--input", str(latest_json), "--out-dir", str(tmp_path), "--gate-on", "OPT"]
+    )
+    assert cmd_report(args) == 0
+    generated = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert generated == latest_md.read_text(encoding="utf-8")
+
+
+def test_cli_uses_root_env_var_for_artifacts(monkeypatch, tmp_path) -> None:
     real_data = Path(__file__).resolve().parent.parent / "data"
     (tmp_path / "data").symlink_to(real_data, target_is_directory=True)
     monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(tmp_path))
