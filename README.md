@@ -1,8 +1,8 @@
-# LLM Doc Evaluator
+# DocVerdict
 
 > Deterministic, CI-gated evaluation of agent docs: a doc change either clears a hard pass/fail threshold or it doesn't.
 
-[![CI](https://github.com/haseebraza715/llm-doc-evaluator/actions/workflows/agent-doc-lint.yml/badge.svg)](https://github.com/haseebraza715/llm-doc-evaluator/actions/workflows/agent-doc-lint.yml)
+[![CI](https://github.com/haseebraza715/doc-verdict/actions/workflows/agent-doc-lint.yml/badge.svg)](https://github.com/haseebraza715/doc-verdict/actions/workflows/agent-doc-lint.yml)
 
 <p align="center"><img src="assets/demo/demo.gif" alt="Demo" width="720"></p>
 

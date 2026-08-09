@@ -1,4 +1,4 @@
-# Portfolio: LLM Doc Evaluator
+# Portfolio: DocVerdict
 
 **One line:** CI-gated documentation reliability evaluator that proves whether a doc rewrite improved LLM agent task completion, with deterministic scoring, provenance fingerprints, and a hard pass/fail threshold.
 

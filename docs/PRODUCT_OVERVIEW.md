@@ -1,14 +1,14 @@
-# llm-doc-evaluator Product Overview
+# DocVerdict Product Overview
 
 ## What This Does
 
-llm-doc-evaluator measures whether documentation changes make AI agent task execution better.
+DocVerdict measures whether documentation changes make AI agent task execution better.
 
 Instead of subjective doc review, it runs repeated benchmark trials and scores output quality against strict checks.
 
 ## Core Concept
 
-llm-doc-evaluator evaluates two documentation conditions:
+DocVerdict evaluates two documentation conditions:
 
 - **RAW**: current or unoptimized docs
 - **OPT**: structured/optimized docs
@@ -19,7 +19,7 @@ If OPT consistently outperforms RAW on meaningful benchmarks, the optimization i
 
 Many doc changes look better but do not improve execution.
 
-llm-doc-evaluator turns that into measurable evidence:
+DocVerdict turns that into measurable evidence:
 
 - average score
 - perfect-rate

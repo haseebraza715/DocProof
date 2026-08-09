@@ -1,4 +1,4 @@
-# LLM Doc Evaluator — engine
+# DocVerdict — engine
 
 This directory holds the `llm-doc-evaluator` package (benchmarks, scorer, CLI, CI gate). For the full story — why it exists, architecture, demo, validation, limitations — read the [repository README](../README.md).
 
