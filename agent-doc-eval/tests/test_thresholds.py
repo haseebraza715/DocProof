@@ -1,4 +1,6 @@
-from agent_doc_eval.thresholds import evaluate_thresholds, gate_exit_code
+import pytest
+
+from agent_doc_eval.thresholds import _conditions, evaluate_thresholds, gate_exit_code, gate_to_dict
 
 
 def _summary(raw_avg: float, raw_perfect: float, raw_errors: int, opt_avg: float, opt_perfect: float, opt_errors: int) -> dict:
@@ -104,3 +106,88 @@ def test_error_count_one_over_max_errors_fails() -> None:
     )
     assert gate.passed is False
     assert gate.per_condition["RAW"].failed_rules == ["max_errors"]
+
+
+def test_invalid_selection_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="Invalid selection"):
+        _conditions("SOMETIMES")
+
+
+def test_conditions_expansion() -> None:
+    assert _conditions("raw") == ["RAW"]
+    assert _conditions("both") == ["RAW", "OPT"]
+    assert _conditions("OPT") == ["OPT"]
+
+
+def test_missing_condition_block_is_treated_as_zeros() -> None:
+    gate = evaluate_thresholds(
+        summary={},
+        gate_on="RAW",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    assert gate.per_condition["RAW"].avg_percent == 0.0
+    assert gate.per_condition["RAW"].failed_rules == ["min_score", "min_perfect"]
+    assert gate.passed is False
+    assert gate_exit_code(gate) == 1
+
+
+def test_gate_to_dict_shape() -> None:
+    gate = evaluate_thresholds(
+        summary=_summary(96, 85, 0, 100, 100, 0),
+        gate_on="BOTH",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    payload = gate_to_dict(gate)
+    assert set(payload) == {
+        "gate_on",
+        "min_score",
+        "min_perfect",
+        "max_errors",
+        "conditions_checked",
+        "passed",
+        "per_condition",
+    }
+    assert payload["conditions_checked"] == ["RAW", "OPT"]
+    assert payload["per_condition"]["RAW"]["passed"] is True
+    assert payload["per_condition"]["RAW"]["avg_ok"] is True
+    assert payload["per_condition"]["RAW"]["failed_rules"] == []
+
+
+def test_gate_on_normalizes_input_case() -> None:
+    gate = evaluate_thresholds(
+        summary=_summary(96, 85, 0, 0, 0, 0),
+        gate_on="raw",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    assert gate.gate_on == "RAW"
+    assert gate.passed is True
+
+
+def test_gate_on_both_fails_when_only_opt_fails() -> None:
+    gate = evaluate_thresholds(
+        summary=_summary(100, 100, 0, 90, 0, 0),
+        gate_on="BOTH",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    assert gate.per_condition["RAW"].passed is True
+    assert gate.per_condition["OPT"].passed is False
+    assert gate.passed is False
+
+
+def test_perfect_percent_boundary() -> None:
+    gate = evaluate_thresholds(
+        summary=_summary(100, 79.99, 0, 100, 100, 0),
+        gate_on="RAW",
+        min_score=95,
+        min_perfect=80,
+        max_errors=0,
+    )
+    assert gate.per_condition["RAW"].perfect_ok is False

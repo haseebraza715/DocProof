@@ -22,7 +22,7 @@ EXPECTED_K8S_RAW_FAILURES = {
 }
 
 
-def _lint(tmp_path, benchmark: str, gate_on: str, trials: int = 5) -> tuple[int, dict]:
+def _lint(tmp_path: Path, benchmark: str, gate_on: str, trials: int = 5) -> tuple[int, dict]:
     args = build_parser().parse_args(
         [
             "lint",
@@ -46,7 +46,7 @@ def _lint(tmp_path, benchmark: str, gate_on: str, trials: int = 5) -> tuple[int,
     return exit_code, payload
 
 
-def test_demo_core_claim_k8s_dry_run(tmp_path) -> None:
+def test_demo_core_claim_k8s_dry_run(tmp_path: Path) -> None:
     exit_opt, payload = _lint(tmp_path / "opt", "k8s_deployment", "OPT")
     assert exit_opt == 0
 
@@ -75,14 +75,14 @@ def test_dry_run_is_deterministic() -> None:
     assert first.report["meta"]["dry_run"] is True
 
 
-def test_notion_dry_run_also_lifts(tmp_path) -> None:
+def test_notion_dry_run_also_lifts(tmp_path: Path) -> None:
     exit_code, payload = _lint(tmp_path, "notion_create_page", "OPT")
     assert exit_code == 0
     assert payload["report"]["summary"]["OPT"]["avg_percent"] == 100.0
     assert payload["report"]["summary"]["RAW"]["avg_percent"] == 84.0
 
 
-def test_lint_refuses_live_run_without_api_key(monkeypatch, tmp_path) -> None:
+def test_lint_refuses_live_run_without_api_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("DRY_RUN", raising=False)
@@ -102,7 +102,7 @@ def test_lint_refuses_live_run_without_api_key(monkeypatch, tmp_path) -> None:
         cmd_lint(args)
 
 
-def test_baseline_opt_report_does_not_fabricate_raw_numbers(tmp_path) -> None:
+def test_baseline_opt_report_does_not_fabricate_raw_numbers(tmp_path: Path) -> None:
     args = build_parser().parse_args(
         [
             "lint",
@@ -128,12 +128,12 @@ def test_baseline_opt_report_does_not_fabricate_raw_numbers(tmp_path) -> None:
     assert "raw=n/a opt=OK" in report_txt
 
 
-def test_root_dir_resolution_honors_env_var(monkeypatch, tmp_path) -> None:
+def test_root_dir_resolution_honors_env_var(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(tmp_path))
     assert resolve_root_dir() == tmp_path.resolve()
 
 
-def test_latest_json_and_md_describe_same_dry_run(tmp_path) -> None:
+def test_latest_json_and_md_describe_same_dry_run(tmp_path: Path) -> None:
     """The tracked latest.json and latest.md must be evidence from the SAME run.
 
     Regenerating the markdown from latest.json (the documented `report` command
@@ -179,7 +179,7 @@ def test_latest_json_and_md_describe_same_dry_run(tmp_path) -> None:
     assert generated == latest_md.read_text(encoding="utf-8")
 
 
-def test_cli_uses_root_env_var_for_artifacts(monkeypatch, tmp_path) -> None:
+def test_cli_uses_root_env_var_for_artifacts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     real_data = Path(__file__).resolve().parent.parent / "data"
     (tmp_path / "data").symlink_to(real_data, target_is_directory=True)
     monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(tmp_path))
