@@ -159,8 +159,9 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
     if "RAW" not in run_conditions:
         lines.append("- Not run")
     elif raw_fails:
-        for item in raw_fails[:limit]:
-            lines.append(f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}")
+        lines.extend(
+            f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}" for item in raw_fails[:limit]
+        )
     else:
         lines.append("- None")
 
@@ -169,8 +170,9 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
     if "OPT" not in run_conditions:
         lines.append("- Not run")
     elif opt_fails:
-        for item in opt_fails[:limit]:
-            lines.append(f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}")
+        lines.extend(
+            f"- `{item.get('check', 'unknown')}`: {int(item.get('count', 0))}" for item in opt_fails[:limit]
+        )
     else:
         lines.append("- None")
 
@@ -187,8 +189,7 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
             lines.append("- No doc fixes suggested (no recurring failures).")
             lines.append("")
             continue
-        for fix in fixes:
-            lines.append(f"- `{fix['check']}` ({fix['count']}): {fix['suggestion']}")
+        lines.extend(f"- `{fix['check']}` ({fix['count']}): {fix['suggestion']}" for fix in fixes)
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"

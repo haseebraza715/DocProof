@@ -9,10 +9,22 @@ description = "Benchmark-driven documentation reliability evaluator"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+keywords = ["llm", "documentation", "evaluation", "benchmark", "ci", "lint"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = ["requests>=2.31.0", "python-dotenv>=1.0.0", "pyyaml>=6.0.1"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0.0", "ruff>=0.8,<1.0"]
+dev = ["mypy>=1.10.0", "pytest>=8.0.0", "ruff>=0.8,<1.0", "types-PyYAML>=6.0.12"]
 
 [project.scripts]
 llm-doc-evaluator = "agent_doc_eval.cli:main"
@@ -20,13 +32,37 @@ llm-doc-evaluator = "agent_doc_eval.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+agent_doc_eval = ["py.typed"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "-ra"
 
 [tool.ruff]
 target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "C4", "PERF", "RUF", "SIM"]
+ignore = ["RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+# `condition`/`trial_index` are part of the benchmark/LLM client interfaces even
+# where a particular implementation does not use them.
+"src/agent_doc_eval/benchmarks/*.py" = ["ARG"]
+"src/agent_doc_eval/llm_client.py" = ["ARG"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src", "tests"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_untyped_calls = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+warn_return_any = true
+no_implicit_optional = true
+show_error_codes = true
