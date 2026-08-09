@@ -4,9 +4,13 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+from . import __version__
 from .benchmarks import available_benchmark_ids
 from .config import AppConfig, load_config, resolve_root_dir
 from .reporting import build_report_md, build_report_txt
@@ -35,18 +39,10 @@ DEFAULTS: dict[str, Any] = {
 }
 
 
-try:
-    import yaml  # type: ignore
-except Exception:  # pragma: no cover - only used when missing dependency
-    yaml = None
-
-
 def _load_optional_yaml(root_dir: Path) -> dict:
     config_path = root_dir / "agentdoclint.yaml"
     if not config_path.exists():
         return {}
-    if yaml is None:
-        raise RuntimeError("agentdoclint.yaml found but PyYAML is not installed.")
     try:
         loaded = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     except OSError as exc:
@@ -58,6 +54,13 @@ def _load_optional_yaml(root_dir: Path) -> dict:
     if not isinstance(loaded, dict):
         raise RuntimeError("agentdoclint.yaml must be a top-level mapping")
     return loaded
+
+
+def _coerce(value: Any, key: str, convert: Callable[[Any], Any], expected: str) -> Any:
+    try:
+        return convert(value)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(f"Invalid value for '{key}' in agentdoclint.yaml or CLI args: expected {expected}, got {value!r}") from exc
 
 
 def _merge_lint_config(args: argparse.Namespace, root_dir: Path) -> dict:
@@ -96,13 +99,21 @@ def _merge_lint_config(args: argparse.Namespace, root_dir: Path) -> dict:
     merged["benchmark"] = str(merged["benchmark"]).strip()
     if merged["benchmark"] not in available_benchmark_ids():
         raise RuntimeError(f"Invalid benchmark '{merged['benchmark']}'")
-    merged["trials"] = int(merged["trials"])
+    merged["trials"] = _coerce(merged["trials"], "trials", int, "an integer")
     if merged["trials"] < 1:
         raise RuntimeError("--trials must be >= 1")
 
-    merged["min_score"] = float(merged["min_score"])
-    merged["min_perfect"] = float(merged["min_perfect"])
-    merged["max_errors"] = int(merged["max_errors"])
+    merged["min_score"] = _coerce(merged["min_score"], "min_score", float, "a number")
+    merged["min_perfect"] = _coerce(merged["min_perfect"], "min_perfect", float, "a number")
+    merged["max_errors"] = _coerce(merged["max_errors"], "max_errors", int, "an integer")
+    for key, minimum, maximum in (
+        ("min_score", 0.0, 100.0),
+        ("min_perfect", 0.0, 100.0),
+    ):
+        if not minimum <= merged[key] <= maximum:
+            raise RuntimeError(f"{key} must be within [{minimum:g}, {maximum:g}], got {merged[key]}")
+    if merged["max_errors"] < 0:
+        raise RuntimeError(f"max_errors must be >= 0, got {merged['max_errors']}")
     selected = set(_selected_conditions(merged["baseline"]))
     gated = set(_selected_conditions(merged["gate_on"]))
     missing = sorted(gated - selected)
@@ -230,11 +241,7 @@ def cmd_report(args: argparse.Namespace) -> int:
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"Invalid JSON in report input {input_path}: {exc}") from exc
 
-    if "report" in data and isinstance(data["report"], dict):
-        report = data["report"]
-    else:
-        report = data
-
+    report = data["report"] if "report" in data and isinstance(data["report"], dict) else data
     root_dir = resolve_root_dir()
     cfg = _merge_lint_config(args, root_dir)
     gate = evaluate_thresholds(
@@ -262,6 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="llm-doc-evaluator", description="CI-friendly documentation reliability evaluator"
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     lint = sub.add_parser("lint", help="Run evaluation and apply CI thresholds")

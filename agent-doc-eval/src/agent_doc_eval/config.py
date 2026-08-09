@@ -58,6 +58,12 @@ def resolve_root_dir() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def _validate_int(value: int, name: str, minimum: int) -> int:
+    if value < minimum:
+        raise ValueError(f"{name} must be >= {minimum}, got {value}")
+    return value
+
+
 def load_config(model_override: str | None = None, trials_override: int | None = None, force_dry_run: bool = False) -> AppConfig:
     root = resolve_root_dir()
     load_dotenv(root / ".env")
@@ -68,12 +74,18 @@ def load_config(model_override: str | None = None, trials_override: int | None =
 
     n_trials_env = os.getenv("N_TRIALS")
     n_trials = trials_override if trials_override is not None else _as_int(n_trials_env, default=5)
+    n_trials = _validate_int(n_trials, "N_TRIALS", minimum=1)
 
     timeout_env = os.getenv("OPENAI_TIMEOUT_SECONDS") or os.getenv("OPENROUTER_TIMEOUT_SECONDS")
-    timeout_seconds = _as_int(timeout_env, default=60)
+    timeout_seconds = _validate_int(_as_int(timeout_env, default=60), "timeout_seconds", minimum=1)
 
     dry_run_env = _as_bool(os.getenv("DRY_RUN"), default=False)
     dry_run = force_dry_run or dry_run_env or not bool(api_key)
+
+    temperature = _as_float(os.getenv("LLM_TEMPERATURE"), 0.2)
+    if not 0.0 <= temperature <= 2.0:
+        raise ValueError(f"LLM_TEMPERATURE must be within [0, 2], got {temperature}")
+    max_tokens = _validate_int(_as_int(os.getenv("LLM_MAX_TOKENS"), 2000), "LLM_MAX_TOKENS", minimum=1)
 
     return AppConfig(
         root_dir=root,
@@ -86,7 +98,7 @@ def load_config(model_override: str | None = None, trials_override: int | None =
         n_trials=n_trials,
         dry_run=dry_run,
         timeout_seconds=timeout_seconds,
-        temperature=_as_float(os.getenv("LLM_TEMPERATURE"), 0.2),
-        max_tokens=_as_int(os.getenv("LLM_MAX_TOKENS"), 2000),
+        temperature=temperature,
+        max_tokens=max_tokens,
         max_retries=max(1, _as_int(os.getenv("LLM_MAX_RETRIES"), 3)),
     )
