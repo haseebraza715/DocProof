@@ -1,11 +1,11 @@
 {
   "meta": {
-    "run_dir": "reports/runs/20260808_231409",
-    "timestamp": "20260808_231409"
+    "run_dir": "reports/runs/20260809_123546",
+    "timestamp": "20260809_123546"
   },
   "report": {
     "meta": {
-      "timestamp_utc": "2026-08-08T23:14:09.832285+00:00",
+      "timestamp_utc": "2026-08-09T12:35:46.068568+00:00",
       "model": "gpt-4o-mini",
       "dry_run": true,
       "trials_per_condition": 10,
@@ -29,9 +29,9 @@
       },
       "provenance": {
         "run_type": "dry-run",
-        "git_base_commit": "ecd70e2cbc803f726173a512bbc64632c359b640",
+        "git_base_commit": "74b769d8e6e65387866e43799a11ea9338c2d6f0",
         "worktree_dirty_at_generation": true,
-        "implementation_sha256": "a7bf981268fbc505871852ec2715cd5abeb430cc8a1b816d8461eb91085ca073",
+        "implementation_sha256": "be2bdc26a063e3dfce90c0539df898110f5950531d9c8435ab97666e6a2e95bc",
         "config_snapshot": {
           "model": "gpt-4o-mini",
           "trials": 10
@@ -57,9 +57,9 @@
         "min_score": 95.0,
         "min_perfect": 80.0,
         "max_errors": 0,
-        "out_dir": "reports/runs/20260808_231409",
+        "out_dir": "reports/runs/20260809_123546",
         "update_latest": true,
-        "ci": false
+        "ci": true
       }
     },
     "summary": {
