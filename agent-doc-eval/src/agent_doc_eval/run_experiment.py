@@ -31,7 +31,7 @@ def _normalize_error_reason(error: Exception) -> str:
         return "bad_gateway_502"
     if "504" in lowered:
         return "gateway_timeout_504"
-    if "timeout" in lowered:
+    if "timeout" in lowered or "timed out" in lowered:
         return "request_timeout"
     if "truncated" in lowered or "finish_reason=length" in lowered:
         return "output_truncated"
@@ -135,7 +135,7 @@ def run(
     cli_args: dict[str, Any] | None = None,
 ) -> RunArtifacts:
     config = load_config(model_override=model_override, trials_override=trials, force_dry_run=force_dry_run)
-    del reports_dir_override  # CLI owns all artifact writes.
+    del reports_dir_override  # Legacy no-op: CLI owns all artifact writes.
     benchmark = get_benchmark(benchmark_id)
     loaded = benchmark.load_inputs(config.data_dir)
     task = loaded["task"]
@@ -151,7 +151,7 @@ def run(
     if invalid_conditions:
         raise RuntimeError(f"Unsupported condition(s): {', '.join(invalid_conditions)}")
 
-    results: dict[str, list] = {key: [] for key in prompt_by_condition.keys()}
+    results: dict[str, list] = {key: [] for key in prompt_by_condition}
 
     for condition in active_conditions:
         prompt = prompt_by_condition[condition]
@@ -167,7 +167,6 @@ def run(
             except Exception as exc:
                 completion = f"ERROR: {exc}"
                 error_reason = _normalize_error_reason(exc)
-
             score = benchmark.score_output(condition=condition, output_text=completion)
             results[condition].append(
                 {
@@ -181,7 +180,7 @@ def run(
             print(f"[{condition}] trial={trial}/{config.n_trials} score={score.passed}/{score.total}")
 
     summary = {key: summarize_condition(results[key]) for key in active_conditions}
-    report = {
+    report: dict[str, Any] = {
         "meta": {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "model": config.model,

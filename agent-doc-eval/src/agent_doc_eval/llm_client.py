@@ -3,6 +3,7 @@ from __future__ import annotations
 import itertools
 import time
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -61,7 +62,7 @@ class LLMClient:
             "Authorization": f"Bearer {self.config.openai_api_key}",
             "Content-Type": "application/json",
         }
-        body = {
+        body: dict[str, Any] = {
             "model": self.config.model,
             "messages": [
                 {"role": "system", "content": system_prompt},
@@ -80,7 +81,12 @@ class LLMClient:
                     time.sleep(_retry_delay(response, attempt))
                     continue
                 response.raise_for_status()
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError as exc:
+                    raise RuntimeError(f"LLM response is not valid JSON: {response.text[:500]!r}") from exc
+                if not isinstance(data, dict):
+                    raise RuntimeError(f"Unexpected LLM response shape: {data}")
                 try:
                     choice = data["choices"][0]
                     finish_reason = choice.get("finish_reason")
@@ -89,7 +95,10 @@ class LLMClient:
                             time.sleep(1.5 * attempt)
                             continue
                         raise RuntimeError("LLM output truncated (finish_reason=length)")
-                    return choice["message"]["content"]
+                    content = choice["message"]["content"]
+                    if not isinstance(content, str):
+                        raise RuntimeError(f"Unexpected LLM response shape: {data}")
+                    return content
                 except (KeyError, IndexError, TypeError) as exc:
                     raise RuntimeError(f"Unexpected LLM response shape: {data}") from exc
             except (requests.Timeout, requests.ConnectionError) as exc:
