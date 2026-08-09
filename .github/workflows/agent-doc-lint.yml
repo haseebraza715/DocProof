@@ -4,26 +4,46 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-doc-lint-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
     defaults:
       run:
         working-directory: agent-doc-eval
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check .
-      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark notion_create_page --gate-on OPT --no-update-latest
-      - run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark k8s_deployment --gate-on OPT --no-update-latest
-      - run: pytest -q
+      - name: Type check
+        run: python -m mypy src tests
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: Dry-run Notion lint
+        run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark notion_create_page --gate-on OPT --no-update-latest
+      - name: Dry-run K8s lint
+        run: python -m agent_doc_eval.cli lint --ci --trials 10 --dry-run --benchmark k8s_deployment --gate-on OPT --no-update-latest
       - name: Upload lint artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: llm-doc-evaluator-reports
+          name: llm-doc-evaluator-reports-${{ matrix.python-version }}
           path: agent-doc-eval/reports/runs/
           if-no-files-found: warn
