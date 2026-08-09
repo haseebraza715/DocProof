@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import yaml
 
@@ -17,7 +17,7 @@ class K8sDeploymentBenchmark(Benchmark):
     benchmark_id = "k8s_deployment"
     display_name = "Kubernetes Deployment YAML"
     system_prompt = "Generate exactly one valid Kubernetes manifest. Output ONLY YAML with no Markdown fences or explanation."
-    suggestions_map = {
+    suggestions_map: ClassVar[dict[str, str]] = {
         "yaml_parses": "Require output to be a single valid YAML manifest and forbid markdown fences.",
         "selector_match_labels": "Specify spec.selector.matchLabels.app must exactly match template label app=webapp.",
         "template_labels": "Include template.metadata.labels.app=webapp explicitly in the canonical YAML.",
@@ -83,59 +83,75 @@ class K8sDeploymentBenchmark(Benchmark):
         checks.append(Check("api_version_apps_v1", doc.get("apiVersion") == "apps/v1", 10))
         checks.append(Check("kind_deployment", doc.get("kind") == "Deployment", 10))
 
-        metadata = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+        raw_metadata = doc.get("metadata")
+        metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         checks.append(Check("metadata_name_webapp", metadata.get("name") == "webapp", 10))
 
-        spec = doc.get("spec") if isinstance(doc.get("spec"), dict) else {}
+        raw_spec = doc.get("spec")
+        spec = raw_spec if isinstance(raw_spec, dict) else {}
         checks.append(Check("spec_replicas_3", spec.get("replicas") == 3, 12))
 
-        selector = spec.get("selector") if isinstance(spec.get("selector"), dict) else {}
-        match_labels = selector.get("matchLabels") if isinstance(selector.get("matchLabels"), dict) else {}
+        raw_selector = spec.get("selector")
+        selector = raw_selector if isinstance(raw_selector, dict) else {}
+        raw_match_labels = selector.get("matchLabels")
+        match_labels = raw_match_labels if isinstance(raw_match_labels, dict) else {}
         checks.append(Check("selector_match_labels", match_labels.get("app") == "webapp", 12))
 
-        template = spec.get("template") if isinstance(spec.get("template"), dict) else {}
-        tpl_meta = template.get("metadata") if isinstance(template.get("metadata"), dict) else {}
-        tpl_labels = tpl_meta.get("labels") if isinstance(tpl_meta.get("labels"), dict) else {}
+        raw_template = spec.get("template")
+        template = raw_template if isinstance(raw_template, dict) else {}
+        raw_tpl_meta = template.get("metadata")
+        tpl_meta = raw_tpl_meta if isinstance(raw_tpl_meta, dict) else {}
+        raw_tpl_labels = tpl_meta.get("labels")
+        tpl_labels = raw_tpl_labels if isinstance(raw_tpl_labels, dict) else {}
         checks.append(Check("template_labels", tpl_labels.get("app") == "webapp", 12))
 
-        tpl_spec = template.get("spec") if isinstance(template.get("spec"), dict) else {}
-        containers = tpl_spec.get("containers") if isinstance(tpl_spec.get("containers"), list) else []
+        raw_tpl_spec = template.get("spec")
+        tpl_spec = raw_tpl_spec if isinstance(raw_tpl_spec, dict) else {}
+        raw_containers = tpl_spec.get("containers")
+        containers = raw_containers if isinstance(raw_containers, list) else []
         target = self._find_container(containers, name="webapp")
 
         container_ok = isinstance(target, dict) and target.get("image") == "nginx:1.25"
         checks.append(Check("container_name_image", container_ok, 16))
 
         port_ok = False
-        if isinstance(target, dict) and isinstance(target.get("ports"), list):
-            for p in target["ports"]:
-                if isinstance(p, dict) and p.get("containerPort") == 8080:
-                    port_ok = True
-                    break
+        if isinstance(target, dict):
+            raw_ports = target.get("ports")
+            if isinstance(raw_ports, list):
+                for p in raw_ports:
+                    if isinstance(p, dict) and p.get("containerPort") == 8080:
+                        port_ok = True
+                        break
         checks.append(Check("container_port_8080", port_ok, 12))
 
         env_ok = False
-        if isinstance(target, dict) and isinstance(target.get("env"), list):
-            env_map: dict[str, Any] = {}
-            for item in target["env"]:
-                if isinstance(item, dict) and isinstance(item.get("name"), str):
-                    env_map[item["name"]] = item.get("value")
-            log_ok = env_map.get("LOG_LEVEL") == "info"
-            ff = env_map.get("FEATURE_FLAG")
-            ff_ok = ff is True or ff == "true"
-            env_ok = log_ok and ff_ok
+        if isinstance(target, dict):
+            raw_env = target.get("env")
+            if isinstance(raw_env, list):
+                env_map: dict[str, Any] = {}
+                for item in raw_env:
+                    if isinstance(item, dict) and isinstance(item.get("name"), str):
+                        env_map[item["name"]] = item.get("value")
+                log_ok = env_map.get("LOG_LEVEL") == "info"
+                ff = env_map.get("FEATURE_FLAG")
+                ff_ok = ff is True or ff == "true"
+                env_ok = log_ok and ff_ok
         checks.append(Check("env_vars_exact", env_ok, 16))
 
         resources_ok = False
-        if isinstance(target, dict) and isinstance(target.get("resources"), dict):
-            resources = target["resources"]
-            req = resources.get("requests") if isinstance(resources.get("requests"), dict) else {}
-            lim = resources.get("limits") if isinstance(resources.get("limits"), dict) else {}
-            resources_ok = (
-                req.get("cpu") == "100m"
-                and req.get("memory") == "128Mi"
-                and lim.get("cpu") == "500m"
-                and lim.get("memory") == "256Mi"
-            )
+        if isinstance(target, dict):
+            raw_resources = target.get("resources")
+            if isinstance(raw_resources, dict):
+                raw_req = raw_resources.get("requests")
+                req = raw_req if isinstance(raw_req, dict) else {}
+                raw_lim = raw_resources.get("limits")
+                lim = raw_lim if isinstance(raw_lim, dict) else {}
+                resources_ok = (
+                    req.get("cpu") == "100m"
+                    and req.get("memory") == "128Mi"
+                    and lim.get("cpu") == "500m"
+                    and lim.get("memory") == "256Mi"
+                )
         checks.append(Check("resources_exact", resources_ok, 16))
 
         readiness_ok = self._probe_ok(
@@ -159,13 +175,16 @@ class K8sDeploymentBenchmark(Benchmark):
         checks.append(Check("liveness_probe_exact", liveness_ok, 14))
 
         strategy_ok = False
-        strategy = spec.get("strategy") if isinstance(spec.get("strategy"), dict) else {}
-        rolling = strategy.get("rollingUpdate") if isinstance(strategy.get("rollingUpdate"), dict) else {}
+        raw_strategy = spec.get("strategy")
+        strategy = raw_strategy if isinstance(raw_strategy, dict) else {}
+        raw_rolling = strategy.get("rollingUpdate")
+        rolling = raw_rolling if isinstance(raw_rolling, dict) else {}
         if strategy.get("type") == "RollingUpdate":
             strategy_ok = rolling.get("maxSurge") == 1 and rolling.get("maxUnavailable") == 0
         checks.append(Check("strategy_rolling_update", strategy_ok, 16))
 
-        sec_ctx = tpl_spec.get("securityContext") if isinstance(tpl_spec.get("securityContext"), dict) else {}
+        raw_sec_ctx = tpl_spec.get("securityContext")
+        sec_ctx = raw_sec_ctx if isinstance(raw_sec_ctx, dict) else {}
         checks.append(Check("security_context_non_root", sec_ctx.get("runAsNonRoot") is True, 8))
 
         checks.append(Check("no_banned_hallucination_tokens", not self._contains_banned_tokens(doc), 2))
@@ -180,7 +199,7 @@ class K8sDeploymentBenchmark(Benchmark):
     def _parse_yaml(self, text: str) -> dict | None:
         try:
             parsed = yaml.safe_load(text)
-        except Exception:
+        except (yaml.YAMLError, TypeError, ValueError):
             return None
         if not isinstance(parsed, dict):
             return None
@@ -210,7 +229,8 @@ class K8sDeploymentBenchmark(Benchmark):
         probe = container.get(key)
         if not isinstance(probe, dict):
             return False
-        http_get = probe.get("httpGet") if isinstance(probe.get("httpGet"), dict) else {}
+        raw_http_get = probe.get("httpGet")
+        http_get = raw_http_get if isinstance(raw_http_get, dict) else {}
         return (
             http_get.get("path") == path
             and http_get.get("port") == port

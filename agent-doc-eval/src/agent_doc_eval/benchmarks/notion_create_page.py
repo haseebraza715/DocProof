@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import ClassVar
 
 from ..prompts import build_opt_prompt, build_raw_prompt
 from ..scorer import ScoreResult, score_output
@@ -11,7 +12,7 @@ from .base import Benchmark
 class NotionCreatePageBenchmark(Benchmark):
     benchmark_id = "notion_create_page"
     display_name = "Notion Create Page"
-    suggestions_map = {}
+    suggestions_map: ClassVar[dict[str, str]] = {}
     system_prompt = "Generate Python code containing valid Notion JSON payloads that strictly follow the provided specification."
 
     def load_inputs(self, data_dir: Path) -> dict:

@@ -54,11 +54,10 @@ class _ExtractionVisitor(ast.NodeVisitor):
                 self.dict_vars[name] = lit
                 self.dict_literals.append(lit)
             elif isinstance(value, ast.Call) and _is_json_dumps_call(value):
-                if value.args:
-                    dumped = _resolve_dict_from_node(value.args[0], self.dict_vars)
-                    if isinstance(dumped, dict):
-                        self.dict_vars[name] = dumped
-                        self.dict_literals.append(dumped)
+                dumped = _resolve_dict_from_node(value.args[0], self.dict_vars) if value.args else None
+                if isinstance(dumped, dict):
+                    self.dict_vars[name] = dumped
+                    self.dict_literals.append(dumped)
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -82,7 +81,7 @@ def _eval_node(node: ast.AST, string_vars: dict[str, str], dict_vars: dict[str, 
         return tuple(_eval_node(elt, string_vars, dict_vars) for elt in node.elts)
     if isinstance(node, ast.Dict):
         out: dict[Any, Any] = {}
-        for k, v in zip(node.keys, node.values):
+        for k, v in zip(node.keys, node.values, strict=False):
             key_eval = _eval_node(k, string_vars, dict_vars) if k is not None else None
             if not isinstance(key_eval, str):
                 return None
@@ -154,8 +153,10 @@ def _extract_from_post_call(
             uses_json_kw = True
             payload = _resolve_dict_from_node(kw.value, dict_vars) or payload
         if kw.arg == "data" and kw.value is not None:
-            if _is_json_dumps_call(kw.value) and kw.value.args:
-                payload = _resolve_dict_from_node(kw.value.args[0], dict_vars) or payload
+            if isinstance(kw.value, ast.Call) and _is_json_dumps_call(kw.value) and kw.value.args:
+                dumped = _resolve_dict_from_node(kw.value.args[0], dict_vars)
+                if dumped is not None:
+                    payload = dumped
             else:
                 maybe_dict = _resolve_dict_from_node(kw.value, dict_vars)
                 if isinstance(maybe_dict, dict):
@@ -178,24 +179,44 @@ def _strip_code_fences(text: str) -> str:
     if not stripped.startswith("```"):
         return text
     lines = stripped.splitlines()
-    if len(lines) >= 3 and lines[-1].strip() == "```":
-        inner = "\n".join(lines[1:-1])
-        if inner.lstrip().startswith("python\n"):
-            inner = inner.lstrip()[7:]
-        elif inner.lstrip().startswith("py\n"):
-            inner = inner.lstrip()[3:]
-        return inner.strip()
-    return text
+    if len(lines) < 3:
+        return text
+    end_index = len(lines)
+    for idx in range(2, len(lines)):
+        if lines[idx].strip() == "```":
+            end_index = idx
+            break
+    if end_index == len(lines):
+        return text
+    inner = "\n".join(lines[1:end_index])
+    if inner.lstrip().startswith("python\n"):
+        inner = inner.lstrip()[7:]
+    elif inner.lstrip().startswith("py\n"):
+        inner = inner.lstrip()[3:]
+    return inner.strip()
 
 
 def _extract_largest_json_like_object(text: str) -> dict | None:
     best: dict | None = None
+    best_len = 0
     for match in re.finditer(r"\{", text):
         start = match.start()
         depth = 0
+        in_string = False
+        escaped = False
         for idx in range(start, len(text)):
             ch = text[idx]
-            if ch == "{":
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
                 depth += 1
             elif ch == "}":
                 depth -= 1
@@ -205,11 +226,11 @@ def _extract_largest_json_like_object(text: str) -> dict | None:
                     normalized = normalized.replace("True", "true").replace("False", "false").replace("None", "null")
                     try:
                         parsed = json.loads(normalized)
-                        if isinstance(parsed, dict):
-                            if best is None or len(candidate) > len(json.dumps(best)):
-                                best = parsed
                     except json.JSONDecodeError:
-                        pass
+                        break
+                    if isinstance(parsed, dict) and len(candidate) > best_len:
+                        best = parsed
+                        best_len = len(candidate)
                     break
     return best
 
@@ -325,28 +346,36 @@ def _extract_text_content(item: Any) -> str | None:
     if not isinstance(item, dict):
         return None
     text_obj = item.get("text")
-    if isinstance(text_obj, dict) and isinstance(text_obj.get("content"), str):
-        return text_obj["content"]
-    if isinstance(item.get("plain_text"), str):
-        return item["plain_text"]
+    if isinstance(text_obj, dict):
+        content = text_obj.get("content")
+        if isinstance(content, str):
+            return content
+    plain_text = item.get("plain_text")
+    if isinstance(plain_text, str):
+        return plain_text
     return None
 
 
 def score_output(output_text: str) -> ScoreResult:
     cleaned_output = _strip_code_fences(output_text or "")
     artifacts = extract_artifacts(cleaned_output)
-    payload = artifacts.payload if isinstance(artifacts.payload, dict) else {}
-    headers = artifacts.headers if isinstance(artifacts.headers, dict) else {}
-    properties = payload.get("properties") if isinstance(payload.get("properties"), dict) else {}
+    raw_payload = artifacts.payload
+    payload = raw_payload if isinstance(raw_payload, dict) else {}
+    raw_headers = artifacts.headers
+    headers = raw_headers if isinstance(raw_headers, dict) else {}
+    raw_properties = payload.get("properties")
+    properties = raw_properties if isinstance(raw_properties, dict) else {}
 
     checks: list[Check] = [
         Check("has_requests_post_call", artifacts.post_found or "requests.post(" in cleaned_output, 8),
         Check(
             "url_is_notion_pages",
-            isinstance(artifacts.url, str)
-            and (
-                "https://api.notion.com/v1/pages" in artifacts.url
-                or artifacts.url.rstrip("/").endswith("/v1/pages")
+            (
+                isinstance(artifacts.url, str)
+                and (
+                    "https://api.notion.com/v1/pages" in artifacts.url
+                    or artifacts.url.rstrip("/").endswith("/v1/pages")
+                )
             )
             or "/v1/pages" in cleaned_output,
             8,
@@ -369,8 +398,7 @@ def score_output(output_text: str) -> ScoreResult:
             and isinstance(payload["parent"].get("database_id"), str)
             and bool(payload["parent"].get("database_id")),
             10,
-        ),
-        Check("properties_exists", isinstance(properties, dict), 6),
+        ),        Check("properties_exists", isinstance(properties, dict), 6),
         Check("properties_required_keys_present", all(k in properties for k in REQUIRED_PROPERTIES), 10),
     ]
 
@@ -444,6 +472,8 @@ def score_output(output_text: str) -> ScoreResult:
     checks.append(Check("no_banned_hallucinated_tokens", not _contains_banned_tokens(payload), 8))
 
     total = sum(c.weight for c in checks)
+    if total != TOTAL_SCORE_POINTS:
+        raise RuntimeError(f"scoring misconfigured: expected {TOTAL_SCORE_POINTS}, got {total}")
     passed = sum(c.weight for c in checks if c.passed)
     failed = [c.name for c in checks if not c.passed]
 
