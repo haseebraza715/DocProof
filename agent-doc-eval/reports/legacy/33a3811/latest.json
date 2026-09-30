@@ -1,0 +1,796 @@
+{
+  "meta": {
+    "run_dir": "reports/runs/20260809_123546",
+    "timestamp": "20260809_123546"
+  },
+  "report": {
+    "meta": {
+      "timestamp_utc": "2026-08-09T12:35:46.068568+00:00",
+      "model": "gpt-4o-mini",
+      "dry_run": true,
+      "trials_per_condition": 10,
+      "benchmark": "k8s_deployment",
+      "conditions_run": [
+        "RAW",
+        "OPT"
+      ],
+      "benchmark_suggestions": {
+        "yaml_parses": "Require output to be a single valid YAML manifest and forbid markdown fences.",
+        "selector_match_labels": "Specify spec.selector.matchLabels.app must exactly match template label app=webapp.",
+        "template_labels": "Include template.metadata.labels.app=webapp explicitly in the canonical YAML.",
+        "container_name_image": "Provide exact container entry with name webapp and image nginx:1.25.",
+        "container_port_8080": "Show container.ports as a list with containerPort: 8080.",
+        "env_vars_exact": "Document env as a list of name/value objects including LOG_LEVEL and FEATURE_FLAG.",
+        "resources_exact": "Show resources.requests and resources.limits nested under the container with exact values.",
+        "readiness_probe_exact": "Place readinessProbe under the container and include exact path/port/timings.",
+        "liveness_probe_exact": "Place livenessProbe under the container and include exact path/port/timings.",
+        "strategy_rolling_update": "Set strategy.type to RollingUpdate and include rollingUpdate.maxSurge/maxUnavailable.",
+        "security_context_non_root": "Set template.spec.securityContext.runAsNonRoot: true."
+      },
+      "provenance": {
+        "run_type": "dry-run",
+        "git_base_commit": "74b769d8e6e65387866e43799a11ea9338c2d6f0",
+        "worktree_dirty_at_generation": true,
+        "implementation_sha256": "be2bdc26a063e3dfce90c0539df898110f5950531d9c8435ab97666e6a2e95bc",
+        "config_snapshot": {
+          "model": "gpt-4o-mini",
+          "trials": 10
+        },
+        "input_sha256": {
+          "task": "8916e36459f783fc56ee530bea084afd4784bf6bff89d0e6ecaed4fc7be8f2c9",
+          "raw_doc": "0ed7042920f012c22522a01e84cc7ab253e98ddb6c77f602004010a89f013575",
+          "opt_doc": "5f3c4e2c40a4ed936102f41ce661719212f49929e4690de04b19101bd0707a4e"
+        },
+        "sample_output_sha256": {
+          "opt_1.txt": "4ec15d52a74da5ec043eccc7ccc0432e8939498282f28f12e836508175786b1a",
+          "raw_1.txt": "9758e69ffae188f93aa99183c4f866e146348ab372435d1644e736fa8cdfaa20"
+        }
+      },
+      "cli_args": {
+        "command": "lint",
+        "trials": 10,
+        "model": null,
+        "dry_run": true,
+        "benchmark": "k8s_deployment",
+        "baseline": "BOTH",
+        "gate_on": "OPT",
+        "min_score": 95.0,
+        "min_perfect": 80.0,
+        "max_errors": 0,
+        "out_dir": "reports/runs/20260809_123546",
+        "update_latest": true,
+        "ci": true
+      }
+    },
+    "summary": {
+      "RAW": {
+        "n": 10,
+        "avg_score": 0.72,
+        "avg_percent": 72.0,
+        "perfect_count": 0,
+        "perfect_percent": 0.0,
+        "top_failure_reasons": [
+          {
+            "check": "liveness_probe_exact",
+            "count": 10
+          },
+          {
+            "check": "readiness_probe_exact",
+            "count": 10
+          },
+          {
+            "check": "selector_match_labels",
+            "count": 10
+          },
+          {
+            "check": "strategy_rolling_update",
+            "count": 10
+          }
+        ],
+        "error_count": 0,
+        "top_error_reasons": []
+      },
+      "OPT": {
+        "n": 10,
+        "avg_score": 1.0,
+        "avg_percent": 100.0,
+        "perfect_count": 10,
+        "perfect_percent": 100.0,
+        "top_failure_reasons": [],
+        "error_count": 0,
+        "top_error_reasons": []
+      }
+    },
+    "results": {
+      "RAW": [
+        {
+          "trial": 1,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 2,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 3,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 4,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 5,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 6,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 7,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 8,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 9,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 10,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n  readinessProbe:\n    httpGet:\n      path: /healthz\n      port: 8080\n    initialDelaySeconds: 5\n    periodSeconds: 10\n  strategy:\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 144,
+            "avg_score": 0.72,
+            "is_perfect": false,
+            "failed_checks": [
+              "selector_match_labels",
+              "readiness_probe_exact",
+              "liveness_probe_exact",
+              "strategy_rolling_update"
+            ],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": false,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": false,
+              "liveness_probe_exact": false,
+              "strategy_rolling_update": false,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        }
+      ],
+      "OPT": [
+        {
+          "trial": 1,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 2,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 3,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 4,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 5,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 6,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 7,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 8,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 9,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        },
+        {
+          "trial": 10,
+          "completion": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: webapp\n  namespace: default\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: webapp\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    metadata:\n      labels:\n        app: webapp\n    spec:\n      securityContext:\n        runAsNonRoot: true\n      containers:\n        - name: webapp\n          image: nginx:1.25\n          ports:\n            - containerPort: 8080\n          env:\n            - name: LOG_LEVEL\n              value: info\n            - name: FEATURE_FLAG\n              value: \"true\"\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi\n            limits:\n              cpu: 500m\n              memory: 256Mi\n          readinessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            initialDelaySeconds: 5\n            periodSeconds: 10\n          livenessProbe:\n            httpGet:\n              path: /live\n              port: 8080\n            initialDelaySeconds: 10\n            periodSeconds: 20\n",
+          "error": null,
+          "score": {
+            "total": 200,
+            "passed": 200,
+            "avg_score": 1.0,
+            "is_perfect": true,
+            "failed_checks": [],
+            "checks": {
+              "yaml_parses": true,
+              "api_version_apps_v1": true,
+              "kind_deployment": true,
+              "metadata_name_webapp": true,
+              "spec_replicas_3": true,
+              "selector_match_labels": true,
+              "template_labels": true,
+              "container_name_image": true,
+              "container_port_8080": true,
+              "env_vars_exact": true,
+              "resources_exact": true,
+              "readiness_probe_exact": true,
+              "liveness_probe_exact": true,
+              "strategy_rolling_update": true,
+              "security_context_non_root": true,
+              "no_banned_hallucination_tokens": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  "gate": {
+    "gate_on": "OPT",
+    "min_score": 95.0,
+    "min_perfect": 80.0,
+    "max_errors": 0,
+    "conditions_checked": [
+      "OPT"
+    ],
+    "passed": true,
+    "per_condition": {
+      "RAW": {
+        "avg_percent": 72.0,
+        "perfect_percent": 0.0,
+        "error_count": 0,
+        "avg_ok": false,
+        "perfect_ok": false,
+        "errors_ok": true,
+        "failed_rules": [
+          "min_score",
+          "min_perfect"
+        ],
+        "passed": false
+      },
+      "OPT": {
+        "avg_percent": 100.0,
+        "perfect_percent": 100.0,
+        "error_count": 0,
+        "avg_ok": true,
+        "perfect_ok": true,
+        "errors_ok": true,
+        "failed_rules": [],
+        "passed": true
+      }
+    }
+  }
+}
