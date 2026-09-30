@@ -86,10 +86,11 @@ class K8sDeploymentBenchmark(Benchmark):
         raw_metadata = doc.get("metadata")
         metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         checks.append(Check("metadata_name_webapp", metadata.get("name") == "webapp", 10))
+        checks.append(Check("metadata_namespace_default", metadata.get("namespace") == "default", 0))
 
         raw_spec = doc.get("spec")
         spec = raw_spec if isinstance(raw_spec, dict) else {}
-        checks.append(Check("spec_replicas_3", spec.get("replicas") == 3, 12))
+        checks.append(Check("spec_replicas_3", type(spec.get("replicas")) is int and spec.get("replicas") == 3, 12))
 
         raw_selector = spec.get("selector")
         selector = raw_selector if isinstance(raw_selector, dict) else {}
@@ -119,7 +120,7 @@ class K8sDeploymentBenchmark(Benchmark):
             raw_ports = target.get("ports")
             if isinstance(raw_ports, list):
                 for p in raw_ports:
-                    if isinstance(p, dict) and p.get("containerPort") == 8080:
+                    if isinstance(p, dict) and type(p.get("containerPort")) is int and p.get("containerPort") == 8080:
                         port_ok = True
                         break
         checks.append(Check("container_port_8080", port_ok, 12))
@@ -134,8 +135,11 @@ class K8sDeploymentBenchmark(Benchmark):
                         env_map[item["name"]] = item.get("value")
                 log_ok = env_map.get("LOG_LEVEL") == "info"
                 ff = env_map.get("FEATURE_FLAG")
-                ff_ok = ff is True or ff == "true"
-                env_ok = log_ok and ff_ok
+                ff_ok = isinstance(ff, str) and ff == "true"
+                env_ok = (
+                    log_ok and ff_ok and len(raw_env) == 2
+                    and all(isinstance(item, dict) and isinstance(item.get("value"), str) for item in raw_env)
+                )
         checks.append(Check("env_vars_exact", env_ok, 16))
 
         resources_ok = False
@@ -180,7 +184,10 @@ class K8sDeploymentBenchmark(Benchmark):
         raw_rolling = strategy.get("rollingUpdate")
         rolling = raw_rolling if isinstance(raw_rolling, dict) else {}
         if strategy.get("type") == "RollingUpdate":
-            strategy_ok = rolling.get("maxSurge") == 1 and rolling.get("maxUnavailable") == 0
+            strategy_ok = (
+                type(rolling.get("maxSurge")) in (int, str) and rolling.get("maxSurge") in (1, "1")
+                and type(rolling.get("maxUnavailable")) in (int, str) and rolling.get("maxUnavailable") in (0, "0")
+            )
         checks.append(Check("strategy_rolling_update", strategy_ok, 16))
 
         raw_sec_ctx = tpl_spec.get("securityContext")
@@ -236,8 +243,11 @@ class K8sDeploymentBenchmark(Benchmark):
         http_get = raw_http_get if isinstance(raw_http_get, dict) else {}
         return (
             http_get.get("path") == path
+            and type(http_get.get("port")) is int
             and http_get.get("port") == port
+            and type(probe.get("initialDelaySeconds")) is int
             and probe.get("initialDelaySeconds") == initial_delay
+            and type(probe.get("periodSeconds")) is int
             and probe.get("periodSeconds") == period
         )
 

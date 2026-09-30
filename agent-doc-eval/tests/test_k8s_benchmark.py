@@ -12,6 +12,7 @@ PERFECT_K8S = """apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: webapp
+  namespace: default
 spec:
   replicas: 3
   selector:
@@ -116,9 +117,9 @@ def test_selector_mismatch_fails() -> None:
     assert "selector_match_labels" in result.failed_checks
 
 
-def test_bool_env_value_passes() -> None:
+def test_bool_env_value_fails() -> None:
     manifest = PERFECT_K8S.replace('value: "true"', "value: true")
-    assert _score(manifest).failed_checks == []
+    assert _score(manifest).failed_checks == ["env_vars_exact"]
 
 
 def test_missing_env_var_fails() -> None:
