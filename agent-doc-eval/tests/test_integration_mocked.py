@@ -53,6 +53,7 @@ requests.post(url, headers=headers, json=payload, timeout=30)
 class ScriptedClient:
     def __init__(self, config: object) -> None:
         self.config = config
+        self.sample_output_sha256: dict[str, str] = {}
 
     def generate(self, prompt: str, condition: str, trial_index: int, system_prompt: str) -> str:
         return OPT_OUTPUT if condition == "OPT" else RAW_OUTPUT

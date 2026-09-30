@@ -77,15 +77,6 @@ def _content_sha256(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _sample_output_hashes(config: AppConfig) -> dict[str, str]:
-    if not config.dry_run:
-        return {}
-    return {
-        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in sorted(config.sample_outputs_dir.glob("*.txt"))
-    }
-
-
 def _implementation_sha256(root_dir: Path) -> str:
     """Fingerprint executable sources, tests, config, and deterministic fixtures."""
     files = [path for base in ("src", "tests") for path in (root_dir / base).rglob("*.py") if path.is_file()]
@@ -122,7 +113,7 @@ def _provenance(config: AppConfig, loaded_inputs: dict[str, Any]) -> dict:
         "implementation_sha256": _implementation_sha256(config.root_dir),
         "config_snapshot": config_snapshot,
         "input_sha256": {key: _content_sha256(loaded_inputs[key]) for key in ("task", "raw_doc", "opt_doc")},
-        "sample_output_sha256": _sample_output_hashes(config),
+        "sample_output_sha256": {},
     }
 
 
@@ -151,6 +142,8 @@ def run(
     invalid_conditions = [c for c in active_conditions if c not in prompt_by_condition]
     if invalid_conditions:
         raise RuntimeError(f"Unsupported condition(s): {', '.join(invalid_conditions)}")
+
+    provenance = _provenance(config, loaded)
 
     if config.dry_run:
         print("DRY_RUN: scoring hand-written fixtures; no model was called.")
@@ -184,6 +177,7 @@ def run(
             print(f"[{condition}] trial={trial}/{config.n_trials} score={score.passed}/{score.total}")
 
     summary = {key: summarize_condition(results[key]) for key in active_conditions}
+    provenance["sample_output_sha256"] = client.sample_output_sha256
     report: dict[str, Any] = {
         "meta": {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -197,7 +191,7 @@ def run(
             "benchmark": benchmark.benchmark_id,
             "conditions_run": active_conditions,
             "benchmark_suggestions": benchmark.suggestions_map,
-            "provenance": _provenance(config, loaded),
+            "provenance": provenance,
         },
         "summary": summary,
         "results": results,

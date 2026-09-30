@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from agent_doc_eval import cli
+from agent_doc_eval.llm_client import LLMClient
 from agent_doc_eval.utils import safe_write_text
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,6 +100,25 @@ def test_runs_in_same_second_keep_both_artifacts(tmp_path: Path, monkeypatch: py
     assert _lint(tmp_path) == 0
     assert hashlib.sha256(first.read_bytes()).hexdigest() == digest
     assert len(list((tmp_path / "reports/runs").rglob("results.json"))) == 2
+
+
+def test_provenance_hashes_consumed_fixture_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _root(tmp_path, monkeypatch)
+    sample = tmp_path / "data/benchmarks/k8s_deployment/sample_outputs/opt_1.txt"
+    digest = hashlib.sha256(sample.read_bytes()).hexdigest()
+    generate = LLMClient.generate
+
+    def change_after_read(self: LLMClient, prompt: str, condition: str, trial_index: int, system_prompt: str) -> str:
+        result = generate(self, prompt, condition, trial_index, system_prompt)
+        if condition == "OPT":
+            sample.write_text("invalid: later edit\n")
+        return result
+
+    monkeypatch.setattr(LLMClient, "generate", change_after_read)
+    assert _lint(tmp_path, "k8s_deployment", tmp_path / "run") == 0
+    payload = json.loads((tmp_path / "run/results.json").read_text())
+    assert payload["report"]["meta"]["provenance"]["sample_output_sha256"]["opt_1.txt"] == digest
+    assert hashlib.sha256(sample.read_bytes()).hexdigest() != digest
 
 
 def test_interrupted_write_keeps_prior_saved_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

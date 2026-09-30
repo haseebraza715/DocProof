@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import itertools
 import time
 from pathlib import Path
@@ -37,6 +38,7 @@ class LLMClient:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
         self._sample_cycle: dict[str, itertools.cycle[str]] = {}
+        self.sample_output_sha256: dict[str, str] = {}
 
     def generate(self, prompt: str, condition: str, trial_index: int, system_prompt: str) -> str:
         if self.config.dry_run:
@@ -52,7 +54,11 @@ class LLMClient:
                 raise FileNotFoundError(
                     f"Dry-run sample outputs not found for condition '{condition}' in {self.config.sample_outputs_dir}"
                 )
-            outputs = [p.read_text(encoding="utf-8") for p in files]
+            outputs = []
+            for path in files:
+                content = path.read_bytes()
+                self.sample_output_sha256[path.name] = hashlib.sha256(content).hexdigest()
+                outputs.append(content.decode("utf-8"))
             self._sample_cycle[key] = itertools.cycle(outputs)
         return next(self._sample_cycle[key])
 
