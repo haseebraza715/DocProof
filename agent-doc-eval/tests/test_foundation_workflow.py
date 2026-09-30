@@ -1,5 +1,6 @@
 """Reject false successes and retain the evidence produced by offline workflows."""
 
+import ast
 import hashlib
 import json
 import shutil
@@ -91,6 +92,40 @@ def test_report_cannot_pass_without_trials_even_at_relaxed_thresholds(
     assert exc.value.code == 1
 
 
+@pytest.mark.parametrize("mutation", ["date", "serialized", "form", "later"])
+def test_notion_scores_call_time_json_values(
+    mutation: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _root(tmp_path, monkeypatch)
+    sample = tmp_path / "data/fixtures/v2/notion_create_page/opt_1.txt"
+    text = sample.read_text()
+    if mutation == "date":
+        text = text.replace("2026-02-13", "2026-02-13T99:99:99Z")
+    elif mutation == "form":
+        text = text.replace("json=payload", "data=payload")
+    else:
+        tree = ast.parse(text)
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "payload" for t in node.targets):
+                if mutation == "serialized":
+                    node.value = ast.Call(
+                        func=ast.Attribute(value=ast.Name(id="json", ctx=ast.Load()), attr="dumps", ctx=ast.Load()),
+                        args=[node.value], keywords=[],
+                    )
+                else:
+                    value = node.value
+                    node.value = ast.Dict(keys=[], values=[])
+                    tree.body.append(ast.Assign(targets=[ast.Name(id="payload", ctx=ast.Store())], value=value))
+                break
+        text = "import json\n" + ast.unparse(ast.fix_missing_locations(tree))
+    sample.write_text(text)
+    assert _lint(tmp_path, output=tmp_path / "run") == 1
+    payload = json.loads((tmp_path / "run/results.json").read_text())
+    score = payload["report"]["results"]["OPT"][0]["score"]
+    assert not score["is_perfect"]
+    assert score["validity_failures"]
+
+
 def test_runs_in_same_second_keep_both_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _root(tmp_path, monkeypatch)
     monkeypatch.setattr(cli, "utc_timestamp_slug", lambda: "20260930_120000")
@@ -144,3 +179,14 @@ def test_explicit_run_directory_does_not_overwrite_evidence(tmp_path: Path, monk
     with pytest.raises(RuntimeError, match="already contains evidence"):
         _lint(tmp_path, "k8s_deployment", output)
     assert hashlib.sha256((output / "results.json").read_bytes()).hexdigest() == digest
+
+
+def test_good_submitted_notion_payload_survives_a_later_reassignment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _root(tmp_path, monkeypatch)
+    sample = tmp_path / "data/fixtures/v2/notion_create_page/opt_1.txt"
+    sample.write_text(sample.read_text() + "\npayload = {}\n")
+    assert _lint(tmp_path, output=tmp_path / "run") == 0
+    payload = json.loads((tmp_path / "run/results.json").read_text())
+    assert payload["report"]["results"]["OPT"][0]["score"]["is_perfect"] is True

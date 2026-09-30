@@ -47,7 +47,7 @@ def test_error_trials_are_counted_and_labeled(monkeypatch: pytest.MonkeyPatch) -
     summary = artifacts.report["summary"]["RAW"]
     assert summary["error_count"] == 3
     assert summary["top_error_reasons"] == [{"error": "request_timeout", "count": 3}]
-    assert summary["avg_percent"] == 10.0, "the 'ERROR: ...' completion text still scores a base amount"
+    assert summary["avg_percent"] == 4.0, "the 'ERROR: ...' completion text still scores a base amount"
     for trial in artifacts.report["results"]["RAW"]:
         assert trial["error"] == "request_timeout"
         assert trial["completion"].startswith("ERROR: ")

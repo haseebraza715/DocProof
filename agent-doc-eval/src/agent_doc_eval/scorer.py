@@ -4,6 +4,7 @@ import ast
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 TOTAL_SCORE_POINTS = 200
@@ -35,6 +36,7 @@ class ExtractedArtifacts:
     url: str | None
     headers: dict | None
     payload: dict | None
+    request_payload_attached: bool = False
 
 
 class _ExtractionVisitor(ast.NodeVisitor):
@@ -42,6 +44,7 @@ class _ExtractionVisitor(ast.NodeVisitor):
         self.string_vars: dict[str, str] = {}
         self.dict_vars: dict[str, dict] = {}
         self.post_calls: list[ast.Call] = []
+        self.post_artifacts: list[tuple[str | None, dict | None, dict | None, bool]] = []
         self.dict_literals: list[dict] = []
 
     def visit_Assign(self, node: ast.Assign) -> None:
@@ -49,21 +52,22 @@ class _ExtractionVisitor(ast.NodeVisitor):
             name = node.targets[0].id
             value = node.value
             lit = _eval_node(value, self.string_vars, self.dict_vars)
+            self.string_vars.pop(name, None)
+            self.dict_vars.pop(name, None)
             if isinstance(lit, str):
                 self.string_vars[name] = lit
             elif isinstance(lit, dict):
                 self.dict_vars[name] = lit
                 self.dict_literals.append(lit)
-            elif isinstance(value, ast.Call) and _is_json_dumps_call(value):
-                dumped = _resolve_dict_from_node(value.args[0], self.dict_vars) if value.args else None
-                if isinstance(dumped, dict):
-                    self.dict_vars[name] = dumped
-                    self.dict_literals.append(dumped)
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
-        if isinstance(node.func, ast.Attribute) and node.func.attr == "post":
+        if (
+            isinstance(node.func, ast.Attribute) and node.func.attr == "post"
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == "requests"
+        ):
             self.post_calls.append(node)
+            self.post_artifacts.append(_extract_from_post_call(node, self.string_vars, self.dict_vars))
         self.generic_visit(node)
 
 
@@ -101,6 +105,10 @@ def _eval_node(node: ast.AST, string_vars: dict[str, str], dict_vars: dict[str, 
         operand = _eval_node(node.operand, string_vars, dict_vars)
         if isinstance(operand, (int, float)):
             return -operand
+    if isinstance(node, ast.Call) and _is_json_dumps_call(node) and len(node.args) == 1 and not node.keywords:
+        value = _eval_node(node.args[0], string_vars, dict_vars)
+        if value is not None:
+            return json.dumps(value)
     return None
 
 
@@ -141,6 +149,8 @@ def _extract_from_post_call(
     headers: dict | None = None
     payload: dict | None = None
     uses_json_kw = False
+    data_node = next((kw.value for kw in call.keywords if kw.arg == "data"), None)
+    data_value = _eval_node(data_node, string_vars, dict_vars) if data_node is not None else None
 
     if call.args:
         url = _resolve_string(call.args[0], string_vars)
@@ -151,26 +161,18 @@ def _extract_from_post_call(
         if kw.arg == "headers" and kw.value is not None:
             headers = _resolve_dict_from_node(kw.value, dict_vars) or headers
         if kw.arg == "json" and kw.value is not None:
-            uses_json_kw = True
-            payload = _resolve_dict_from_node(kw.value, dict_vars) or payload
-        if kw.arg == "data" and kw.value is not None:
-            if isinstance(kw.value, ast.Call) and _is_json_dumps_call(kw.value) and kw.value.args:
-                dumped = _resolve_dict_from_node(kw.value.args[0], dict_vars)
-                if dumped is not None:
-                    payload = dumped
-            else:
-                maybe_dict = _resolve_dict_from_node(kw.value, dict_vars)
-                if isinstance(maybe_dict, dict):
-                    payload = maybe_dict
-                else:
-                    maybe_text = _resolve_string(kw.value, string_vars)
-                    if maybe_text:
-                        try:
-                            parsed = json.loads(maybe_text)
-                            if isinstance(parsed, dict):
-                                payload = parsed
-                        except json.JSONDecodeError:
-                            pass
+            uses_json_kw = not bool(data_value)
+            if uses_json_kw:
+                payload = _resolve_dict_from_node(kw.value, dict_vars)
+    if data_value:
+        if isinstance(data_value, str):
+            try:
+                parsed = json.loads(data_value)
+                payload = parsed if isinstance(parsed, dict) else None
+            except json.JSONDecodeError:
+                payload = None
+        else:
+            payload = None
 
     return url, headers, payload, uses_json_kw
 
@@ -254,15 +256,10 @@ def extract_artifacts(code_text: str) -> ExtractedArtifacts:
     extracted_headers: dict | None = None
     extracted_payload: dict | None = None
 
-    for call in visitor.post_calls:
-        url, headers, payload, uses_json_kw = _extract_from_post_call(call, visitor.string_vars, visitor.dict_vars)
-        post_uses_json_kw = post_uses_json_kw or uses_json_kw
-        if url and not extracted_url:
-            extracted_url = url
-        if headers and not extracted_headers:
-            extracted_headers = headers
-        if payload and not extracted_payload:
-            extracted_payload = payload
+    request_payload_attached = False
+    if visitor.post_calls:
+        extracted_url, extracted_headers, extracted_payload, post_uses_json_kw = visitor.post_artifacts[0]
+        request_payload_attached = isinstance(extracted_payload, dict) and bool(extracted_payload)
 
     if extracted_payload is None:
         for var_name in ("payload", "body", "data"):
@@ -284,6 +281,7 @@ def extract_artifacts(code_text: str) -> ExtractedArtifacts:
         url=extracted_url,
         headers=extracted_headers,
         payload=extracted_payload,
+        request_payload_attached=request_payload_attached,
     )
 
 
@@ -307,12 +305,12 @@ def _contains_banned_tokens(payload: Any) -> bool:
 
 
 def _normalize_newlines(value: str) -> str:
-    return value.replace("\\n", "\n").replace("\r\n", "\n")
+    return value.replace("\r\n", "\n")
 
 
 def _is_authorization_bearer(headers: dict) -> bool:
     auth = headers.get("Authorization")
-    return isinstance(auth, str) and "bearer" in auth.lower()
+    return isinstance(auth, str) and auth.lower().startswith("bearer ") and bool(auth[7:].strip())
 
 
 def _is_content_type_json(headers: dict) -> bool:
@@ -329,18 +327,19 @@ def _is_due_date(value: Any) -> bool:
     if not isinstance(value, str):
         return False
     normalized = value.strip()
-    return bool(re.match(r"^2026-02-13(?:[Tt ][0-9:.+-Zz]+)?$", normalized))
+    if normalized == "2026-02-13":
+        return True
+    if not normalized.startswith("2026-02-13") or normalized[10:11] not in ("T", "t", " "):
+        return False
+    timestamp = normalized[:-1] + "+00:00" if normalized.endswith("Z") else normalized
+    try:
+        return datetime.fromisoformat(timestamp).date().isoformat() == "2026-02-13"
+    except ValueError:
+        return False
 
 
 def _is_effort_three(value: Any) -> bool:
-    if isinstance(value, (int, float)):
-        return float(value) == 3.0
-    if isinstance(value, str):
-        try:
-            return float(value.strip()) == 3.0
-        except ValueError:
-            return False
-    return False
+    return type(value) in (int, float) and value == 3
 
 
 def _extract_text_content(item: Any) -> str | None:
@@ -351,9 +350,6 @@ def _extract_text_content(item: Any) -> str | None:
         content = text_obj.get("content")
         if isinstance(content, str):
             return content
-    plain_text = item.get("plain_text")
-    if isinstance(plain_text, str):
-        return plain_text
     return None
 
 
@@ -368,30 +364,13 @@ def score_output(output_text: str) -> ScoreResult:
     properties = raw_properties if isinstance(raw_properties, dict) else {}
 
     checks: list[Check] = [
-        Check("has_requests_post_call", artifacts.post_found or "requests.post(" in cleaned_output, 8),
-        Check(
-            "url_is_notion_pages",
-            (
-                isinstance(artifacts.url, str)
-                and (
-                    "https://api.notion.com/v1/pages" in artifacts.url
-                    or artifacts.url.rstrip("/").endswith("/v1/pages")
-                )
-            )
-            or "/v1/pages" in cleaned_output,
-            8,
-        ),
-        Check(
-            "headers_authorization_bearer",
-            _is_authorization_bearer(headers) or ("Authorization" in cleaned_output and "Bearer" in cleaned_output),
-            8,
-        ),
-        Check("headers_notion_version", _is_notion_version_present(headers) or "Notion-Version" in cleaned_output, 6),
-        Check(
-            "headers_content_type_json",
-            _is_content_type_json(headers) or artifacts.post_uses_json_kw or "json=" in cleaned_output,
-            6,
-        ),
+        Check("python_parses", artifacts.parse_ok, 0),
+        Check("request_payload_attached", artifacts.request_payload_attached, 0),
+        Check("has_requests_post_call", artifacts.post_found, 8),
+        Check("url_is_notion_pages", artifacts.url == "https://api.notion.com/v1/pages", 8),
+        Check("headers_authorization_bearer", _is_authorization_bearer(headers), 8),
+        Check("headers_notion_version", _is_notion_version_present(headers), 6),
+        Check("headers_content_type_json", _is_content_type_json(headers) or artifacts.post_uses_json_kw, 6),
         Check("payload_extracted", bool(payload), 8),
         Check(
             "parent_database_id_exists",
@@ -399,7 +378,8 @@ def score_output(output_text: str) -> ScoreResult:
             and isinstance(payload["parent"].get("database_id"), str)
             and bool(payload["parent"].get("database_id")),
             10,
-        ),        Check("properties_exists", isinstance(properties, dict), 6),
+        ),
+        Check("properties_exists", isinstance(raw_properties, dict), 6),
         Check("properties_required_keys_present", all(k in properties for k in REQUIRED_PROPERTIES), 10),
     ]
 
@@ -407,7 +387,7 @@ def score_output(output_text: str) -> ScoreResult:
     name_ok = False
     if isinstance(name_obj, dict) and isinstance(name_obj.get("title"), list) and name_obj["title"]:
         contents = [_extract_text_content(item) for item in name_obj["title"]]
-        name_ok = any(isinstance(c, str) and c == "Test Page" for c in contents)
+        name_ok = all(isinstance(c, str) for c in contents) and "".join(c for c in contents if isinstance(c, str)) == "Test Page"
     checks.append(Check("name_title_shape", name_ok, 12))
 
     status_obj = properties.get("Status") if isinstance(properties, dict) else None
@@ -426,7 +406,10 @@ def score_output(output_text: str) -> ScoreResult:
     tags_ok = False
     if isinstance(tags_obj, dict) and isinstance(tags_obj.get("multi_select"), list):
         names = [i.get("name") for i in tags_obj["multi_select"] if isinstance(i, dict)]
-        tags_ok = set(names) == {"qa", "urgent"} and len(names) == 2
+        tags_ok = (
+            len(tags_obj["multi_select"]) == 2 and len(names) == 2
+            and all(isinstance(name, str) for name in names) and set(names) == {"qa", "urgent"}
+        )
     checks.append(Check("tags_multi_select_shape", tags_ok, 12))
 
     due_obj = properties.get("Due") if isinstance(properties, dict) else None
@@ -451,23 +434,22 @@ def score_output(output_text: str) -> ScoreResult:
             if isinstance(content, str):
                 parts.append(content)
         joined = _normalize_newlines("".join(parts))
-        notes_ok = joined == "Line 1\nLine 2"
+        notes_ok = len(parts) == len(notes_obj["rich_text"]) and joined == "Line 1\nLine 2"
     checks.append(Check("notes_rich_text_shape", notes_ok, 12))
 
     owner_obj = properties.get("Owner") if isinstance(properties, dict) else None
     owner_people_ok = (
         isinstance(owner_obj, dict)
         and isinstance(owner_obj.get("people"), list)
-        and len(owner_obj["people"]) >= 1
+        and len(owner_obj["people"]) == 1
         and isinstance(owner_obj["people"][0], dict)
+        and set(owner_obj["people"][0]) == {"id"}
         and owner_obj["people"][0].get("id") == "<USER_ID>"
         and isinstance(owner_obj["people"][0].get("id"), str)
     )
     checks.append(Check("owner_people_shape", owner_people_ok, 12))
 
-    owner_not_bad_shape = not isinstance(owner_obj, (str, int, float, bool)) and not (
-        isinstance(owner_obj, dict) and "people" not in owner_obj
-    )
+    owner_not_bad_shape = isinstance(owner_obj, dict) and isinstance(owner_obj.get("people"), list)
     checks.append(Check("owner_not_string_or_wrong_object", owner_not_bad_shape, 6))
 
     checks.append(Check("no_banned_hallucinated_tokens", not _contains_banned_tokens(payload), 8))

@@ -75,7 +75,7 @@ def test_dry_run_is_deterministic() -> None:
     assert first.report["meta"]["dry_run"] is True
 
 
-def test_notion_dry_run_also_lifts(tmp_path: Path) -> None:
+def test_notion_corrected_fixtures_pass_and_fail(tmp_path: Path) -> None:
     exit_code, payload = _lint(tmp_path, "notion_create_page", "OPT")
     assert exit_code == 0
     assert payload["report"]["summary"]["OPT"]["avg_percent"] == 100.0

@@ -149,8 +149,8 @@ def test_each_failure_maps_to_a_specific_check() -> None:
     assert "payload_extracted" in failing.failed_checks
     assert "parent_database_id_exists" in failing.failed_checks
     assert "properties_required_keys_present" in failing.failed_checks
-    assert "properties_exists" not in failing.failed_checks, "empty payload still yields a dict"
-    assert failing.passed == 20
+    assert "properties_exists" in failing.failed_checks
+    assert failing.passed == 8
 
 
 def test_wrong_due_date_fails_only_date_shape() -> None:
@@ -166,9 +166,9 @@ def test_due_date_accepts_datetime_suffix() -> None:
     assert result.failed_checks == []
 
 
-def test_effort_as_string_still_passes() -> None:
+def test_effort_as_string_fails() -> None:
     code = PERFECT_PAYLOAD.replace('"number": 3', '"number": "3"')
-    assert score_output(code).failed_checks == []
+    assert score_output(code).failed_checks == ["effort_number_shape"]
 
 
 def test_effort_wrong_value_fails() -> None:
@@ -211,11 +211,11 @@ def test_notes_with_literal_multiline_string_pass() -> None:
     assert score_output(code).failed_checks == []
 
 
-def test_name_via_plain_text_passes() -> None:
+def test_name_via_plain_text_fails() -> None:
     code = PERFECT_PAYLOAD.replace(
         '{"text": {"content": "Test Page"}}', '{"plain_text": "Test Page"}'
     )
-    assert score_output(code).failed_checks == []
+    assert score_output(code).failed_checks == ["name_title_shape"]
 
 
 def test_banned_hallucinated_tokens_in_values_fail() -> None:
@@ -302,7 +302,7 @@ def test_huge_input_scores_quickly() -> None:
 def test_none_input_is_handled() -> None:
     result = score_output(None)  # type: ignore[arg-type]
     assert result.total == 200
-    assert result.passed == 20
+    assert result.passed == 8
 
 
 def test_py_fence_variant_is_unwrapped() -> None:
