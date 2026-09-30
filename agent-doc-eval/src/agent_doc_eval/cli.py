@@ -259,6 +259,13 @@ def cmd_report(args: argparse.Namespace) -> int:
     )
 
     out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else input_path.parent
+    if not args.out_dir and not args.overwrite:
+        existing = [out_dir / name for name in ("report.md", "report.txt") if (out_dir / name).exists()]
+        if existing:
+            raise RuntimeError(
+                f"Report output already exists: {', '.join(str(path) for path in existing)}. Refusing to replace an "
+                "earlier rendering; pass --out-dir to write elsewhere or --overwrite to replace it."
+            )
     safe_write_text(out_dir / "report.md", build_report_md(report, gate))
     safe_write_text(out_dir / "report.txt", build_report_txt(report, gate))
 
@@ -296,7 +303,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     report = sub.add_parser("report", help="Render report.md/report.txt from an existing results JSON")
     report.add_argument("--input", type=str, required=True)
-    report.add_argument("--out-dir", type=str, default=None)
+    report.add_argument(
+        "--out-dir",
+        type=str,
+        default=None,
+        help="Directory for report.md/report.txt (default: beside --input; refuses to replace existing files)",
+    )
+    report.add_argument(
+        "--overwrite",
+        action="store_true",
+        default=False,
+        help="Replace report.md/report.txt that already exist beside --input",
+    )
     report.add_argument("--gate-on", choices=sorted(BASELINE_CHOICES), default=None)
     report.add_argument("--min-score", type=float, default=None)
     report.add_argument("--min-perfect", type=float, default=None)
