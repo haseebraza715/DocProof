@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from agent_doc_eval import cli
+from agent_doc_eval.utils import safe_write_text
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -87,3 +88,39 @@ def test_report_cannot_pass_without_trials_even_at_relaxed_thresholds(
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 1
+
+
+def test_runs_in_same_second_keep_both_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _root(tmp_path, monkeypatch)
+    monkeypatch.setattr(cli, "utc_timestamp_slug", lambda: "20260930_120000")
+    assert _lint(tmp_path, "k8s_deployment") == 0
+    first = next((tmp_path / "reports/runs").rglob("results.json"))
+    digest = hashlib.sha256(first.read_bytes()).hexdigest()
+    assert _lint(tmp_path) == 0
+    assert hashlib.sha256(first.read_bytes()).hexdigest() == digest
+    assert len(list((tmp_path / "reports/runs").rglob("results.json"))) == 2
+
+
+def test_interrupted_write_keeps_prior_saved_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "results.json"
+    path.write_text('{"old":true}')
+    write = Path.write_text
+
+    def interrupt(self: Path, text: str, *args: object, **kwargs: object) -> int:
+        write(self, text[:3])
+        raise OSError("simulated interrupted write")
+
+    monkeypatch.setattr(Path, "write_text", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        safe_write_text(path, '{"new":true}')
+    assert path.read_text() == '{"old":true}'
+
+
+def test_explicit_run_directory_does_not_overwrite_evidence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _root(tmp_path, monkeypatch)
+    output = tmp_path / "run"
+    assert _lint(tmp_path, output=output) == 0
+    digest = hashlib.sha256((output / "results.json").read_bytes()).hexdigest()
+    with pytest.raises(RuntimeError, match="already contains evidence"):
+        _lint(tmp_path, "k8s_deployment", output)
+    assert hashlib.sha256((output / "results.json").read_bytes()).hexdigest() == digest

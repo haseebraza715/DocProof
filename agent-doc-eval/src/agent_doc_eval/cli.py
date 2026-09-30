@@ -22,7 +22,7 @@ from .thresholds import (
     gate_exit_code,
     gate_to_dict,
 )
-from .utils import resolve_run_dir, safe_write_json, safe_write_text, utc_timestamp_slug
+from .utils import reserve_run_dir, safe_write_json, safe_write_text, utc_timestamp_slug
 
 DEFAULTS: dict[str, Any] = {
     "trials": 20,
@@ -157,7 +157,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
     )
 
     timestamp = utc_timestamp_slug()
-    run_dir = resolve_run_dir(root_dir=root_dir, out_dir=cfg["out_dir"], timestamp=timestamp)
+    run_dir = reserve_run_dir(root_dir=root_dir, out_dir=cfg["out_dir"], timestamp=timestamp)
     try:
         recorded_run_dir = str(run_dir.relative_to(root_dir))
     except ValueError:
