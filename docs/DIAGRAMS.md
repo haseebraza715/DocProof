@@ -4,13 +4,13 @@
 
 ```mermaid
 flowchart LR
-    U[User or CI] --> CLI[CLI Layer\nsrc/cli.py]
-    CLI --> ORCH[Orchestrator\nsrc/run_experiment.py]
-    ORCH --> BM[Benchmarks\nsrc/benchmarks/*]
-    ORCH --> LLM[LLM Client\nsrc/llm_client.py]
+    U[User or CI] --> CLI[CLI Layer\nsrc/agent_doc_eval/cli.py]
+    CLI --> ORCH[Orchestrator\nsrc/agent_doc_eval/run_experiment.py]
+    ORCH --> BM[Benchmarks\nsrc/agent_doc_eval/benchmarks/*]
+    ORCH --> LLM[LLM Client\nsrc/agent_doc_eval/llm_client.py]
     BM --> SC[Scoring Logic\nscorer plus benchmark checks]
     LLM --> SC
-    SC --> REP[Reporting\nsrc/reporting.py]
+    SC --> REP[Reporting\nsrc/agent_doc_eval/reporting.py]
     REP --> OUT[Run Artifacts\nreports/runs/<timestamp>]
     OUT --> DEC[Gate Decision\npass or fail]
 ```
@@ -41,17 +41,13 @@ sequenceDiagram
     CLI-->>User: CI output + exit code
 ```
 
-## RAW vs OPT Decision Logic
+## Candidate gate
 
 ```mermaid
 flowchart TD
-    A[Run RAW and OPT Trials] --> B[Compute avg_score and perfect_rate]
-    B --> C{Saturation?\nRAW and OPT both near 100}
-    C -->|Yes| D[Benchmark weak for differentiation]
-    C -->|No| E{OPT materially higher?}
-    E -->|Yes| F[Optimization adds measurable value]
-    E -->|No| G[Optimization not yet justified]
-    F --> H[Promote docs and harden benchmark set]
-    D --> I[Add harder checks and tasks]
-    G --> J[Refine OPT spec and rerun]
+    A[Choose candidate with gate-on] --> B[Check absolute score and perfect-rate thresholds]
+    B --> C[Check runtime errors and mandatory task validity]
+    C --> D[PASS or FAIL with exit code]
 ```
+
+The gate does not test a documentation delta or its significance. Fixture gaps are prepared-answer differences. [Protocol v2](../agent-doc-eval/protocols/v2/README.md) is prepared for a future comparison, with no live results.
