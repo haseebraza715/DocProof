@@ -1,0 +1,48 @@
+Complete the task using the supplied documentation. Follow the task requirements exactly. Return only the requested code or YAML, without Markdown fences or explanation.
+
+TASK:
+Generate a single Kubernetes YAML manifest for a Deployment named 'webapp' in namespace 'default' with:
+- replicas: 3
+- labels: app=webapp
+- container name: webapp, image: nginx:1.25
+- containerPort: 8080
+- env vars:
+  - LOG_LEVEL=info
+  - FEATURE_FLAG=true
+- resources:
+  requests: cpu 100m, memory 128Mi
+  limits: cpu 500m, memory 256Mi
+- readinessProbe: httpGet path /healthz port 8080, initialDelaySeconds 5, periodSeconds 10
+- livenessProbe: httpGet path /live port 8080, initialDelaySeconds 10, periodSeconds 20
+- rollingUpdate strategy: maxSurge 1, maxUnavailable 0
+- securityContext: runAsNonRoot true
+Output ONLY YAML (no markdown fences, no explanation).
+
+DOCUMENTATION:
+resource. A Deployment uses apiVersion apps/v1 and kind Deployment.
+
+metadata. metadata.name and metadata.namespace are strings. Include the namespace explicitly for this task.
+
+replicas. spec.replicas is an integer.
+
+labels. spec.selector.matchLabels is a string-to-string map; spec.template.metadata.labels must contain matching label values.
+
+pod. spec.template.spec is the Pod specification. Its containers is an array of container objects.
+
+container. A container has name and image strings. Container settings below belong to the named task container.
+
+ports. container.ports is an array of objects with containerPort as an integer.
+
+env. container.env is an array of objects with name and value strings. Quote a YAML value that would otherwise parse as boolean, including true.
+
+resources. container.resources.requests and container.resources.limits map cpu and memory to Kubernetes quantity strings.
+
+readiness. container.readinessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on readinessProbe.
+
+liveness. container.livenessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on livenessProbe.
+
+strategy. spec.strategy.type is RollingUpdate. spec.strategy.rollingUpdate has maxSurge and maxUnavailable, each an integer or numeric string for this task.
+
+security. spec.template.spec.securityContext.runAsNonRoot is a boolean.
+
+output. Return exactly one YAML Deployment document. Do not add Services, Ingresses, Helm or Kustomize configuration.

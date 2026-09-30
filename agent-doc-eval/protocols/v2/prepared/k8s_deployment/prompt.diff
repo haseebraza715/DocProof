@@ -1,0 +1,49 @@
+--- RAW.txt
++++ OPT.txt
+@@ -19,30 +19,19 @@
+ Output ONLY YAML (no markdown fences, no explanation).
+ 
+ DOCUMENTATION:
+-resource. A Deployment uses apiVersion apps/v1 and kind Deployment.
+-
+-metadata. metadata.name and metadata.namespace are strings. Include the namespace explicitly for this task.
+-
+-replicas. spec.replicas is an integer.
+-
+-labels. spec.selector.matchLabels is a string-to-string map; spec.template.metadata.labels must contain matching label values.
+-
+-pod. spec.template.spec is the Pod specification. Its containers is an array of container objects.
+-
+-container. A container has name and image strings. Container settings below belong to the named task container.
+-
+-ports. container.ports is an array of objects with containerPort as an integer.
+-
+-env. container.env is an array of objects with name and value strings. Quote a YAML value that would otherwise parse as boolean, including true.
+-
+-resources. container.resources.requests and container.resources.limits map cpu and memory to Kubernetes quantity strings.
+-
+-readiness. container.readinessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on readinessProbe.
+-
+-liveness. container.livenessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on livenessProbe.
+-
+-strategy. spec.strategy.type is RollingUpdate. spec.strategy.rollingUpdate has maxSurge and maxUnavailable, each an integer or numeric string for this task.
+-
+-security. spec.template.spec.securityContext.runAsNonRoot is a boolean.
+-
+-output. Return exactly one YAML Deployment document. Do not add Services, Ingresses, Helm or Kustomize configuration.
++{
++  "resource": "A Deployment uses apiVersion apps/v1 and kind Deployment.",
++  "metadata": "metadata.name and metadata.namespace are strings. Include the namespace explicitly for this task.",
++  "replicas": "spec.replicas is an integer.",
++  "labels": "spec.selector.matchLabels is a string-to-string map; spec.template.metadata.labels must contain matching label values.",
++  "pod": "spec.template.spec is the Pod specification. Its containers is an array of container objects.",
++  "container": "A container has name and image strings. Container settings below belong to the named task container.",
++  "ports": "container.ports is an array of objects with containerPort as an integer.",
++  "env": "container.env is an array of objects with name and value strings. Quote a YAML value that would otherwise parse as boolean, including true.",
++  "resources": "container.resources.requests and container.resources.limits map cpu and memory to Kubernetes quantity strings.",
++  "readiness": "container.readinessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on readinessProbe.",
++  "liveness": "container.livenessProbe.httpGet has path as a string and port as an integer. initialDelaySeconds and periodSeconds are integer fields on livenessProbe.",
++  "strategy": "spec.strategy.type is RollingUpdate. spec.strategy.rollingUpdate has maxSurge and maxUnavailable, each an integer or numeric string for this task.",
++  "security": "spec.template.spec.securityContext.runAsNonRoot is a boolean.",
++  "output": "Return exactly one YAML Deployment document. Do not add Services, Ingresses, Helm or Kustomize configuration."
++}

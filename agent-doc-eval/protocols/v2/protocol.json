@@ -1,0 +1,36 @@
+{
+  "protocol": "docverdict-comparable-v2",
+  "status": "prepared, never live-run",
+  "conditions": {
+    "RAW": "paragraphs with fact IDs",
+    "OPT": "JSON map with identical fact IDs and strings"
+  },
+  "candidate": "OPT",
+  "instruction": "Complete the task using the supplied documentation. Follow the task requirements exactly. Return only the requested code or YAML, without Markdown fences or explanation.",
+  "model_settings": {
+    "requested_model": "OWNER_TO_SELECT_BEFORE_ANY_AUTHORIZED_LIVE_RUN",
+    "temperature": 0.2,
+    "max_tokens": 2000,
+    "trials_per_condition": 30,
+    "timeout_seconds": 60,
+    "max_retries": 3
+  },
+  "gate": {
+    "min_score": 95,
+    "min_perfect": 80,
+    "max_errors": 0,
+    "invalid_count": 0
+  },
+  "benchmarks": {
+    "notion_create_page": {
+      "scorer": "notion_create_page",
+      "scoring_contract": "v2",
+      "system_prompt": "Generate Python code containing valid Notion JSON payloads that strictly follow the provided specification."
+    },
+    "k8s_deployment": {
+      "scorer": "k8s_deployment",
+      "scoring_contract": "v2",
+      "system_prompt": "Generate exactly one valid Kubernetes manifest. Output ONLY YAML with no Markdown fences or explanation."
+    }
+  }
+}

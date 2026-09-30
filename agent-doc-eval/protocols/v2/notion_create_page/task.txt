@@ -1,0 +1,18 @@
+Generate Python code (requests) that creates a new Notion page in a database using POST https://api.notion.com/v1/pages.
+
+Requirements:
+- Read env vars: NOTION_TOKEN, NOTION_DATABASE_ID, NOTION_VERSION (default NOTION_VERSION to '2022-06-28' if missing).
+- Headers must include Authorization: Bearer <token>, Notion-Version, Content-Type: application/json.
+- Body must set parent.database_id.
+- properties must set ALL of these property values:
+  1) Name: 'Test Page'
+  2) Status: 'In Progress'
+  3) Tags: ['qa','urgent']
+  4) Due: start = '2026-02-13'
+  5) Effort: 3
+  6) Spec: 'https://example.com'
+  7) Notes: 'Line 1\nLine 2'
+  8) Owner: an array with one placeholder user object using only { 'id': '<USER_ID>' } (use '<USER_ID>' placeholder)
+- The database schema must be respected exactly. Use the property types and shapes specified in the provided documentation/spec. Do not assume defaults.
+- Output ONLY code (no markdown).
+Notes means two lines separated by one actual newline, not literal backslash-n text.
