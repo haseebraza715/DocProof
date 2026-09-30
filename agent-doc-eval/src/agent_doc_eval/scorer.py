@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 TOTAL_SCORE_POINTS = 200
@@ -17,6 +17,7 @@ class ScoreResult:
     passed: int
     failed_checks: list[str]
     checks: dict[str, bool]
+    validity_failures: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -482,6 +483,7 @@ def score_output(output_text: str) -> ScoreResult:
         passed=passed,
         failed_checks=failed,
         checks={c.name: c.passed for c in checks},
+        validity_failures=[c.name for c in checks if not c.passed and c.name != "no_banned_hallucinated_tokens"],
     )
 
 
@@ -494,6 +496,7 @@ def summarize_condition(trials: list[dict]) -> dict:
             "perfect_count": 0,
             "perfect_percent": 0.0,
             "top_failure_reasons": [],
+            "invalid_count": 0,
             "error_count": 0,
             "top_error_reasons": [],
         }
@@ -522,6 +525,7 @@ def summarize_condition(trials: list[dict]) -> dict:
 
     return {
         "n": len(trials),
+        "invalid_count": sum(bool(t["score"].get("validity_failures")) for t in trials),
         "avg_score": round(avg, 4),
         "avg_percent": round(avg * 100, 2),
         "perfect_count": perfect_count,
@@ -537,7 +541,8 @@ def to_serializable_score(score: ScoreResult) -> dict:
         "total": score.total,
         "passed": score.passed,
         "avg_score": round(score.passed / score.total, 4) if score.total else 0.0,
-        "is_perfect": score.passed == score.total and score.total > 0,
+        "is_perfect": score.passed == score.total and score.total > 0 and not score.validity_failures,
+        "validity_failures": score.validity_failures,
         "failed_checks": score.failed_checks,
         "checks": score.checks,
     }

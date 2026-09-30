@@ -194,7 +194,10 @@ class K8sDeploymentBenchmark(Benchmark):
         failed = [c.name for c in checks if not c.passed]
         if total != TOTAL_SCORE_POINTS:
             raise RuntimeError(f"k8s scoring misconfigured: expected {TOTAL_SCORE_POINTS}, got {total}")
-        return ScoreResult(total=total, passed=passed, failed_checks=failed, checks={c.name: c.passed for c in checks})
+        return ScoreResult(
+            total=total, passed=passed, failed_checks=failed, checks={c.name: c.passed for c in checks},
+            validity_failures=[c.name for c in checks if not c.passed and c.name != "no_banned_hallucination_tokens"],
+        )
 
     def _parse_yaml(self, text: str) -> dict | None:
         try:

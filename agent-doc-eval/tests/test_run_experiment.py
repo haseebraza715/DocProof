@@ -152,7 +152,7 @@ def test_report_shape_contract() -> None:
     trial = report["results"]["RAW"][0]
     assert set(trial) == {"trial", "completion", "error", "score"}
     score = trial["score"]
-    assert set(score) == {"total", "passed", "avg_score", "is_perfect", "failed_checks", "checks"}
+    assert set(score) == {"total", "passed", "avg_score", "is_perfect", "failed_checks", "checks", "validity_failures"}
     summary = report["summary"]["RAW"]
     assert set(summary) == {
         "n",
@@ -161,6 +161,7 @@ def test_report_shape_contract() -> None:
         "perfect_count",
         "perfect_percent",
         "top_failure_reasons",
+        "invalid_count",
         "error_count",
         "top_error_reasons",
     }
