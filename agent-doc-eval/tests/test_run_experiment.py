@@ -93,7 +93,10 @@ def test_provenance_fingerprints_are_present() -> None:
     assert provenance["config_snapshot"]["trials"] == 1
     assert set(provenance["input_sha256"]) == {"task", "raw_doc", "opt_doc"}
     assert provenance["sample_output_sha256"]
-    assert isinstance(provenance["worktree_dirty_at_generation"], bool)
+    if provenance["git_available"]:
+        assert isinstance(provenance["worktree_dirty_at_generation"], bool)
+    else:
+        assert provenance["worktree_dirty_at_generation"] == "unknown"
 
 
 def test_metadata_carries_cli_args_when_provided() -> None:

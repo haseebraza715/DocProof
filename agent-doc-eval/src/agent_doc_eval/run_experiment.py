@@ -69,6 +69,16 @@ def _git_worktree_dirty(root_dir: Path) -> bool | None:
     return bool(proc.stdout.strip())
 
 
+def _git_provenance(root_dir: Path) -> dict[str, Any]:
+    """Git state, with an explicit unknown form when no usable checkout exists."""
+    dirty = _git_worktree_dirty(root_dir)
+    return {
+        "git_base_commit": _git_head(root_dir),
+        "git_available": dirty is not None,
+        "worktree_dirty_at_generation": "unknown" if dirty is None else dirty,
+    }
+
+
 def _content_sha256(value: Any) -> str:
     if isinstance(value, str):
         encoded = value.encode("utf-8")
@@ -108,8 +118,7 @@ def _provenance(config: AppConfig, loaded_inputs: dict[str, Any]) -> dict:
         )
     return {
         "run_type": "dry-run" if config.dry_run else "live",
-        "git_base_commit": _git_head(config.root_dir),
-        "worktree_dirty_at_generation": _git_worktree_dirty(config.root_dir),
+        **_git_provenance(config.root_dir),
         "implementation_sha256": _implementation_sha256(config.root_dir),
         "config_snapshot": config_snapshot,
         "input_sha256": {key: _content_sha256(loaded_inputs[key]) for key in ("task", "raw_doc", "opt_doc")},

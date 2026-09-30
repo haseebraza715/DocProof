@@ -154,6 +154,7 @@ def test_latest_json_and_md_describe_same_dry_run(tmp_path: Path) -> None:
     assert meta["dry_run"] is True, "tracked latest evidence must be a deterministic dry-run"
     assert meta["provenance"]["run_type"] == "dry-run"
     assert isinstance(meta["provenance"]["git_base_commit"], str) and meta["provenance"]["git_base_commit"]
+    assert meta["provenance"]["git_available"] is True
     assert isinstance(meta["provenance"]["worktree_dirty_at_generation"], bool)
     assert len(meta["provenance"]["implementation_sha256"]) == 64
     assert meta["provenance"]["config_snapshot"]["model"] == meta["model"]

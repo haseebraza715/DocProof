@@ -1,13 +1,51 @@
 """Regression tests for external-review findings DVX-01 (Git provenance) and DVX-02 (report overwrite)."""
 
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
+from agent_doc_eval import run_experiment
 from agent_doc_eval.cli import build_parser, cmd_lint, cmd_report
+from agent_doc_eval.run_experiment import run
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _no_git_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A source-archive style root: fixtures present, no .git, and no Git discovery above it."""
+    root = tmp_path / "archive"
+    root.mkdir()
+    shutil.copytree(ROOT / "data", root / "data")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.setenv("AGENT_DOC_EVAL_ROOT", str(root))
+    return root
+
+
+def test_run_without_git_records_unknown_provenance_in_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _no_git_root(tmp_path, monkeypatch)
+    report = run(trials=1, model_override=None, force_dry_run=True, benchmark_id="k8s_deployment").report
+    provenance = report["meta"]["provenance"]
+    assert provenance["git_available"] is False
+    assert provenance["worktree_dirty_at_generation"] == "unknown"
+    assert provenance["git_base_commit"] is None
+    assert len(provenance["implementation_sha256"]) == 64
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+def test_git_provenance_records_the_bool_when_git_is_available(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, capture_output=True)
+    clean = run_experiment._git_provenance(tmp_path)
+    assert clean["git_available"] is True
+    assert clean["worktree_dirty_at_generation"] is False
+    (tmp_path / "untracked.txt").write_text("x", encoding="utf-8")
+    dirty = run_experiment._git_provenance(tmp_path)
+    assert dirty["git_available"] is True
+    assert dirty["worktree_dirty_at_generation"] is True
 
 
 def _lint_into(out_dir: Path) -> Path:
