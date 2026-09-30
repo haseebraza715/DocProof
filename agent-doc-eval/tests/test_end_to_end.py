@@ -149,6 +149,8 @@ def test_latest_json_and_md_describe_same_dry_run(tmp_path: Path) -> None:
 
     payload = json.loads(latest_json.read_text(encoding="utf-8"))
     meta = payload["report"]["meta"]
+    assert meta["model"] is None
+    assert meta["requested_model"]
     assert meta["dry_run"] is True, "tracked latest evidence must be a deterministic dry-run"
     assert meta["provenance"]["run_type"] == "dry-run"
     assert isinstance(meta["provenance"]["git_base_commit"], str) and meta["provenance"]["git_base_commit"]

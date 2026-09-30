@@ -39,7 +39,8 @@ def _gate_results_line(gate: ThresholdGateResult) -> str:
     parts = []
     for condition in gate.conditions_checked:
         result = gate.per_condition[condition]
-        parts.append(f"{condition.lower()}={'OK' if result.passed else 'FAIL'}")
+        status = "OK" if result.passed else result.status
+        parts.append(f"{condition.lower()}={status}")
     return "GATE_RESULTS=" + ";".join(parts)
 
 
@@ -69,6 +70,8 @@ def build_report_txt(report: dict, gate: ThresholdGateResult, limit: int = 5) ->
     def _status(condition: str, field: str) -> str:
         if condition not in run_conditions:
             return "n/a"
+        if field == "validity_ok" and gate.per_condition[condition].invalid_count is None:
+            return "unavailable"
         return _ok(getattr(gate.per_condition[condition], field))
 
     checks_line = (
@@ -78,15 +81,23 @@ def build_report_txt(report: dict, gate: ThresholdGateResult, limit: int = 5) ->
     )
 
     lines = [
-        f"MODEL={model}",
+        f"MODEL={'none' if dry_run else model}",
         f"TRIALS={trials}",
         f"DRY_RUN={'true' if dry_run else 'false'}",
+        f"OUTPUT_SOURCE={'hand-written fixtures; no model called' if dry_run else 'model completions'}",
+        f"REQUESTED_MODEL={report.get('meta', {}).get('requested_model', model)}",
+        "GATE_MEANING=absolute thresholds and mandatory checks; no improvement inference",
         f"GATE_ON={gate.gate_on}",
+        f"MANDATORY_VALIDITY: raw={_status('RAW', 'validity_ok')} opt={_status('OPT', 'validity_ok')}",
         _avg_line("RAW"),
         _avg_line("OPT"),
         _top_fails("RAW"),
         _top_fails("OPT"),
         _gate_results_line(gate),
+        "VALIDITY_COUNTS=" + ";".join(
+            f"{c.lower()}={gate.per_condition[c].invalid_count if gate.per_condition[c].invalid_count is not None else 'unavailable'}"
+            for c in gate.conditions_checked
+        ),
         checks_line,
         f"FINAL={'PASS' if gate.passed else 'FAIL'}",
     ]
@@ -117,11 +128,18 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
         "# llm-doc-evaluator Report",
         "",
         f"- Benchmark: `{meta.get('benchmark', 'notion_create_page')}`",
-        f"- Model: `{meta.get('model', '')}`",
+        f"- Model: `{'none' if meta.get('dry_run') else meta.get('model', '')}`",
+        f"- Requested model configuration, unused in dry run: `{meta.get('requested_model', meta.get('model', ''))}`",
+        f"- Output source: {'hand-written fixtures; no model was called' if meta.get('dry_run') else 'model completions'}",
+        f"- Input protocol: {meta.get('input_protocol', 'historical/unversioned')}",
+        f"- Scoring contract: {meta.get('scoring_contract', 'historical/unversioned')}",
         f"- Trials: `{meta.get('trials_per_condition', 0)}`",
         f"- Dry run: `{meta.get('dry_run', False)}`",
         f"- Gate on: `{gate.gate_on}`",
         f"- Final: `{'PASS' if gate.passed else 'FAIL'}`",
+        "",
+        "The gate checks absolute thresholds and mandatory task checks for the selected candidate condition. "
+        "A pass does not demonstrate documentation improvement or full API/cluster validation.",
         "",
         "## Summary",
         "",
@@ -136,9 +154,13 @@ def build_report_md(report: dict, gate: ThresholdGateResult, limit: int = 5) -> 
 
     for condition in gate.conditions_checked:
         result = gate.per_condition[condition]
-        status = "PASS" if result.passed else "FAIL"
+        status = result.status
         failed_rules = ", ".join(result.failed_rules) if result.failed_rules else "none"
         lines.append(f"- `{condition}`: `{status}` (failed rules: `{failed_rules}`)")
+        if "invalid_count" in _summary_block(report, condition):
+            lines.append(f"  Invalid completions: {result.invalid_count}; mandatory validity: {result.validity_ok}")
+        else:
+            lines.append("  Mandatory validity is unavailable. Historical metrics are rendered, but the gate cannot pass.")
 
     lines.extend(
         [

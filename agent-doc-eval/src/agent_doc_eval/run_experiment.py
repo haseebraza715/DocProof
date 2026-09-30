@@ -102,7 +102,8 @@ def _implementation_sha256(root_dir: Path) -> str:
 
 def _provenance(config: AppConfig, loaded_inputs: dict[str, Any]) -> dict:
     config_snapshot: dict[str, Any] = {
-        "model": config.model,
+        "model": None if config.dry_run else config.model,
+        "requested_model": config.model,
         "trials": config.n_trials,
     }
     if not config.dry_run:
@@ -151,6 +152,9 @@ def run(
     if invalid_conditions:
         raise RuntimeError(f"Unsupported condition(s): {', '.join(invalid_conditions)}")
 
+    if config.dry_run:
+        print("DRY_RUN: scoring hand-written fixtures; no model was called.")
+
     results: dict[str, list] = {key: [] for key in prompt_by_condition}
 
     for condition in active_conditions:
@@ -183,7 +187,11 @@ def run(
     report: dict[str, Any] = {
         "meta": {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-            "model": config.model,
+            "model": None if config.dry_run else config.model,
+            "requested_model": config.model,
+            "output_source": "hand-written fixtures; no model called" if config.dry_run else "model completions",
+            "input_protocol": "legacy fixture demonstration",
+            "scoring_contract": "v2",
             "dry_run": config.dry_run,
             "trials_per_condition": config.n_trials,
             "benchmark": benchmark.benchmark_id,

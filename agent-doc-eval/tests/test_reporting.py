@@ -12,6 +12,8 @@ def test_report_txt_stable_format() -> None:
                 "avg_percent": 90.0,
                 "perfect_percent": 0.0,
                 "error_count": 0,
+                "n": 20,
+                "invalid_count": 0,
                 "top_failure_reasons": [
                     {"check": "status_uses_status_shape_exactly", "count": 20},
                     {"check": "owner_people_shape", "count": 3},
@@ -21,6 +23,8 @@ def test_report_txt_stable_format() -> None:
                 "avg_percent": 100.0,
                 "perfect_percent": 100.0,
                 "error_count": 0,
+                "n": 20,
+                "invalid_count": 0,
                 "top_failure_reasons": [],
             },
         },
@@ -39,12 +43,17 @@ def test_report_txt_stable_format() -> None:
             "MODEL=demo-model",
             "TRIALS=20",
             "DRY_RUN=false",
+            "OUTPUT_SOURCE=model completions",
+            "REQUESTED_MODEL=demo-model",
+            "GATE_MEANING=absolute thresholds and mandatory checks; no improvement inference",
             "GATE_ON=BOTH",
+            "MANDATORY_VALIDITY: raw=OK opt=OK",
             "RAW_AVG=90 RAW_PERFECT=0",
             "OPT_AVG=100 OPT_PERFECT=100",
             "RAW_TOP_FAILS=status_uses_status_shape_exactly:20,owner_people_shape:3",
             "OPT_TOP_FAILS=-",
             "GATE_RESULTS=raw=FAIL;opt=OK",
+            "VALIDITY_COUNTS=raw=0;opt=0",
             "CHECKS: min_score=95(min) raw=FAIL opt=OK; min_perfect=80(min) raw=FAIL opt=OK; max_errors=0(max) raw=OK opt=OK",
             "FINAL=FAIL",
             "",
@@ -61,6 +70,8 @@ def test_report_txt_marks_unrun_condition_as_na() -> None:
                 "avg_percent": 100.0,
                 "perfect_percent": 100.0,
                 "error_count": 0,
+                "n": 20,
+                "invalid_count": 0,
                 "top_failure_reasons": [],
             }
         },
@@ -84,6 +95,8 @@ def test_report_txt_marks_unrun_condition_as_na() -> None:
 
 
 def _report_with(summary: dict[str, Any]) -> dict[str, Any]:
+    for block in summary.values():
+        block.update(n=5, invalid_count=0)
     return {
         "meta": {
             "model": "test-model",
@@ -123,7 +136,7 @@ def test_report_md_renders_full_structure() -> None:
     md = build_report_md(report, gate)
     assert "# llm-doc-evaluator Report" in md
     assert "- Benchmark: `notion_create_page`" in md
-    assert "- Model: `test-model`" in md
+    assert "- Model: `none`" in md
     assert "- Dry run: `True`" in md
     assert "| RAW | 90.00% | 0.00% | 1 |" in md
     assert "| OPT | 100.00% | 100.00% | 0 |" in md
@@ -213,7 +226,8 @@ def test_report_txt_with_both_gate_failing_raw() -> None:
     txt = build_report_txt(report, gate)
     assert "GATE_RESULTS=raw=FAIL;opt=OK" in txt
     assert "FINAL=FAIL" in txt
-    assert "MODEL=test-model" in txt
+    assert "MODEL=none" in txt
+    assert "REQUESTED_MODEL=test-model" in txt
     assert "TRIALS=5" in txt
     assert "DRY_RUN=true" in txt
 

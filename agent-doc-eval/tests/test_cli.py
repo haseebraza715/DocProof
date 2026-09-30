@@ -166,7 +166,8 @@ def test_report_command_accepts_plain_report_payload(tmp_path: Path) -> None:
     src = tmp_path / "plain.json"
     src.write_text(json.dumps(plain), encoding="utf-8")
     args = build_parser().parse_args(["report", "--input", str(src), "--out-dir", str(tmp_path)])
-    assert cmd_report(args) == 0
+    assert cmd_report(args) == 1
+    assert "GATE_RESULTS=raw=UNAVAILABLE" in (tmp_path / "report.txt").read_text()
     assert (tmp_path / "report.txt").exists()
     assert (tmp_path / "report.md").exists()
 
