@@ -5,8 +5,8 @@ from agent_doc_eval.thresholds import _conditions, evaluate_thresholds, gate_exi
 
 def _summary(raw_avg: float, raw_perfect: float, raw_errors: int, opt_avg: float, opt_perfect: float, opt_errors: int) -> dict:
     return {
-        "RAW": {"avg_percent": raw_avg, "perfect_percent": raw_perfect, "error_count": raw_errors},
-        "OPT": {"avg_percent": opt_avg, "perfect_percent": opt_perfect, "error_count": opt_errors},
+        "RAW": {"avg_percent": raw_avg, "perfect_percent": raw_perfect, "error_count": raw_errors, "n": 100, "invalid_count": 0},
+        "OPT": {"avg_percent": opt_avg, "perfect_percent": opt_perfect, "error_count": opt_errors, "n": 100, "invalid_count": 0},
     }
 
 
@@ -119,7 +119,7 @@ def test_conditions_expansion() -> None:
     assert _conditions("OPT") == ["OPT"]
 
 
-def test_missing_condition_block_is_treated_as_zeros() -> None:
+def test_missing_condition_block_is_unavailable() -> None:
     gate = evaluate_thresholds(
         summary={},
         gate_on="RAW",
@@ -128,7 +128,9 @@ def test_missing_condition_block_is_treated_as_zeros() -> None:
         max_errors=0,
     )
     assert gate.per_condition["RAW"].avg_percent == 0.0
-    assert gate.per_condition["RAW"].failed_rules == ["min_score", "min_perfect"]
+    assert gate.per_condition["RAW"].failed_rules == [
+        "evaluation_evidence_unavailable", "mandatory_validity_unavailable", "min_score", "min_perfect", "max_errors",
+    ]
     assert gate.passed is False
     assert gate_exit_code(gate) == 1
 
