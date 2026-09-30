@@ -15,6 +15,7 @@ from .benchmarks import available_benchmark_ids
 from .config import AppConfig, load_config, resolve_root_dir
 from .reporting import build_report_md, build_report_txt
 from .run_experiment import run
+from .saved_reports import validate_saved_report
 from .thresholds import (
     BASELINE_CHOICES,
     evaluate_thresholds,
@@ -241,7 +242,12 @@ def cmd_report(args: argparse.Namespace) -> int:
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"Invalid JSON in report input {input_path}: {exc}") from exc
 
-    report = data["report"] if "report" in data and isinstance(data["report"], dict) else data
+    if not isinstance(data, dict):
+        raise RuntimeError("Report input must be a JSON object")
+    report = data.get("report", data)
+    if not isinstance(report, dict):
+        raise RuntimeError("Report wrapper must contain a report object")
+    validate_saved_report(report)
     root_dir = resolve_root_dir()
     cfg = _merge_lint_config(args, root_dir)
     gate = evaluate_thresholds(
