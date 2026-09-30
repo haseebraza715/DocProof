@@ -190,3 +190,17 @@ def test_good_submitted_notion_payload_survives_a_later_reassignment(
     assert _lint(tmp_path, output=tmp_path / "run") == 0
     payload = json.loads((tmp_path / "run/results.json").read_text())
     assert payload["report"]["results"]["OPT"][0]["score"]["is_perfect"] is True
+
+
+@pytest.mark.parametrize("extra", ["extra: &loop {value: *loop}\n", "extra: 2026-02-13\n"])
+def test_non_json_yaml_is_invalid_and_preserves_run_evidence(
+    extra: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _root(tmp_path, monkeypatch)
+    sample = tmp_path / "data/benchmarks/k8s_deployment/sample_outputs/opt_1.txt"
+    sample.write_text(sample.read_text() + extra)
+    assert _lint(tmp_path, "k8s_deployment", tmp_path / "run") == 1
+    payload = json.loads((tmp_path / "run/results.json").read_text())
+    score = payload["report"]["results"]["OPT"][0]["score"]
+    assert score["validity_failures"]
+    assert score["is_perfect"] is False

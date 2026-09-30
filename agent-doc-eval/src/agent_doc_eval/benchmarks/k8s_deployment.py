@@ -213,6 +213,10 @@ class K8sDeploymentBenchmark(Benchmark):
             return None
         if not isinstance(parsed, dict):
             return None
+        try:
+            json.dumps(parsed, allow_nan=False)
+        except (TypeError, ValueError, RecursionError):
+            return None
         return parsed
 
     @staticmethod
