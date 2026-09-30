@@ -1,0 +1,56 @@
+import os
+import requests
+
+NOTION_TOKEN = os.getenv("NOTION_TOKEN")
+NOTION_DATABASE_ID = os.getenv("NOTION_DATABASE_ID")
+NOTION_VERSION = os.getenv("NOTION_VERSION", "2022-06-28")
+
+url = "https://api.notion.com/v1/pages"
+headers = {
+    "Authorization": f"Bearer {NOTION_TOKEN}",
+    "Notion-Version": NOTION_VERSION,
+    "Content-Type": "application/json",
+}
+
+payload = {
+    "parent": {"database_id": NOTION_DATABASE_ID},
+    "properties": {
+        "Name": {
+            "title": [
+                {"text": {"content": "Test Page"}}
+            ]
+        },
+        "Status": {
+            "status": {"name": "In Progress"}
+        },
+        "Tags": {
+            "multi_select": [
+                {"name": "qa"},
+                {"name": "urgent"}
+            ]
+        },
+        "Due": {
+            "date": {"start": "2026-02-13"}
+        },
+        "Effort": {
+            "number": 3
+        },
+        "Spec": {
+            "url": "https://example.com"
+        },
+        "Notes": {
+            "rich_text": [
+                {"text": {"content": "Line 1\nLine 2"}}
+            ]
+        },
+        "Owner": {
+            "people": [
+                {"id": "<USER_ID>"}
+            ]
+        }
+    }
+}
+
+response = requests.post(url, headers=headers, json=payload, timeout=30)
+print(response.status_code)
+print(response.text)

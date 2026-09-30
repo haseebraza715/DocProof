@@ -41,4 +41,4 @@ class NotionCreatePageBenchmark(Benchmark):
         return score_output(output_text)
 
     def sample_outputs_dir(self, data_dir: Path) -> Path:
-        return data_dir / "sample_outputs"
+        return data_dir / "fixtures" / "v2" / self.benchmark_id
