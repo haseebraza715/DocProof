@@ -11,8 +11,8 @@ The optimized dry-runs exit 0. Gating on the deliberately imperfect RAW
 fixtures is expected to print `FINAL=FAIL` and exit 1.
 - Live run:
   - `python3 -m agent_doc_eval.cli lint --ci --benchmark notion_create_page --trials 20`
-- Render report from existing JSON:
-  - `python3 -m agent_doc_eval.cli report --input reports/latest.json --ci`
+- Render report from existing JSON (without `--out-dir`, writes beside the input and refuses to replace an existing `report.md`/`report.txt` unless `--overwrite`):
+  - `python3 -m agent_doc_eval.cli report --input reports/latest.json --out-dir /tmp/docverdict-rendered --ci`
 - Unit tests:
   - `pytest -q`
 
